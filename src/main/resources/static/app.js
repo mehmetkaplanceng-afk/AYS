@@ -1,4 +1,6 @@
 let currentUser = null;
+// Yönetici ekranında en son yüklenen listeler; diyaloglar bunları kullanır. Yüklenemeyen liste null olur.
+let adminData = {};
 
 // ================= Toast & Notifications =================
 function showToast(message, isError = false) {
@@ -272,7 +274,16 @@ async function loadAdminData() {
         loadList('Aidatlar', '/api/dues', renderDues),
         loadList('Giderler', '/api/expenses', renderExpenses)
     ]);
-    renderMetrics({ notifications, accounts, dues, expenses });
+    adminData = { notifications, accounts, dues, expenses };
+    renderMetrics(adminData);
+}
+
+function actionButton(label, style, onclick) {
+    return `<button type="button" onclick="${onclick}" class="btn ${style} btn-sm">${label}</button>`;
+}
+
+function actionsCell(...buttons) {
+    return `<td><div class="table-actions" style="justify-content: flex-end;">${buttons.join('')}</div></td>`;
 }
 
 function renderAdminNotifications(list) {
@@ -282,14 +293,11 @@ function renderAdminNotifications(list) {
         <td>${esc(n.description || '-')}</td>
         <td>${formatDate(n.notificationDate)}</td>
         <td>${renderStatusBadge(n.status)}</td>
-        <td style="text-align: right;">
-            ${isPending(n) ? `
-                <div class="table-actions" style="justify-content: flex-end;">
-                    <button onclick="updateNotificationStatus(${n.id}, 'Onaylandı')" class="btn btn-success btn-sm">Onayla</button>
-                    <button onclick="updateNotificationStatus(${n.id}, 'Reddedildi')" class="btn btn-danger btn-sm">Reddet</button>
-                </div>
-            ` : `<span style="font-size: 12px; color: var(--text-muted);">İşlem tamamlandı</span>`}
-        </td>
+        ${isPending(n)
+            ? actionsCell(
+                actionButton('Onayla', 'btn-success', `approveNotification(${n.id})`),
+                actionButton('Reddet', 'btn-danger', `rejectNotification(${n.id})`))
+            : actionsCell('<span style="font-size: 12px; color: var(--text-muted);">İşlem tamamlandı</span>')}
     `);
 }
 
@@ -308,18 +316,103 @@ function accountOptions(accounts) {
 }
 
 function renderDues(list) {
-    renderRows('duesTableBody', list, 'Kayıtlı aidat çizelgesi bulunmuyor.', duesCells);
+    renderRows('duesTableBody', list, 'Kayıtlı aidat çizelgesi bulunmuyor.', d => duesCells(d) + actionsCell(
+        d.status === 'PAID' ? '' : actionButton('Ödeme Al', 'btn-success', `payDues(${d.id})`)
+    ));
 }
 
 function renderExpenses(list) {
     renderRows('expensesTableBody', list, 'Kayıtlı gider bulunmuyor.', expenseCells);
 }
 
-// ================= Notification Status Action =================
-async function updateNotificationStatus(id, newStatus) {
+// ================= Form Dialog =================
+// onSubmit hata fırlatırsa mesaj diyaloğun içinde gösterilir ve diyalog açık kalır.
+let onDialogSubmit = null;
+
+function openDialog({ title, text, fields, submitLabel, onSubmit }) {
+    document.getElementById('dialogTitle').textContent = title;
+    document.getElementById('dialogText').textContent = text;
+    document.getElementById('dialogFields').innerHTML = fields;
+    document.getElementById('dialogSubmit').textContent = submitLabel;
+    document.getElementById('dialogError').textContent = '';
+    onDialogSubmit = onSubmit;
+    document.getElementById('formDialog').showModal();
+}
+
+// ================= Payment Actions =================
+function hasAccount() {
+    if (adminData.accounts?.length) return true;
+    showToast('Önce "Banka Hesapları & Kasalar" sekmesinden bir hesap ekleyin.', true);
+    return false;
+}
+
+function accountField() {
+    return `
+        <div class="form-group">
+            <label for="dialogAccount">Paranın girdiği hesap</label>
+            <select name="bankAccountId" id="dialogAccount" required>${accountOptions(adminData.accounts)}</select>
+        </div>
+    `;
+}
+
+function payDues(id) {
+    if (!hasAccount()) return;
+    const due = adminData.dues.find(d => d.id === id);
+    openDialog({
+        title: 'Aidat Ödemesi Al',
+        text: `${due.apartmentNo} - ${formatMoney(due.amount)}`,
+        fields: accountField(),
+        submitLabel: 'Ödemeyi Kaydet',
+        onSubmit: async form => {
+            await apiCall(`/api/dues/${id}/pay`, {
+                method: 'POST',
+                body: JSON.stringify({ bankAccountId: form.get('bankAccountId') })
+            });
+            showToast('Aidat ödendi olarak kaydedildi.');
+            loadAdminData();
+        }
+    });
+}
+
+function approveNotification(id) {
+    if (!hasAccount()) return;
+    const notification = adminData.notifications.find(n => n.id === id);
+    const unpaidDues = (adminData.dues || []).filter(d => d.status !== 'PAID');
+    openDialog({
+        title: 'Ödeme Bildirimini Onayla',
+        text: `${formatMoney(notification.amount)} - ${notification.description}`,
+        fields: `
+            ${accountField()}
+            <div class="form-group">
+                <span class="form-label">Bu ödemeyle kapanan aidatlar</span>
+                <div class="check-list">
+                    ${unpaidDues.map(d => `
+                        <label>
+                            <input type="checkbox" name="duesIds" value="${d.id}">
+                            ${esc(d.apartmentNo)} - ${formatMoney(d.amount)} (${formatDate(d.dueDate)})
+                        </label>
+                    `).join('') || '<span class="card-subtitle">Ödenmemiş aidat yok.</span>'}
+                </div>
+                <p class="card-subtitle">Seçilen aidatların toplamı bildirilen tutara eşit olmalıdır. Hiçbirini seçmezseniz tutar hesaba genel gelir olarak girer.</p>
+            </div>
+        `,
+        submitLabel: 'Onayla',
+        onSubmit: async form => {
+            await apiCall(`/api/notifications/${id}/approve`, {
+                method: 'POST',
+                body: JSON.stringify({ bankAccountId: form.get('bankAccountId'), duesIds: form.getAll('duesIds') })
+            });
+            showToast('Bildirim onaylandı, tutar hesaba işlendi.');
+            loadAdminData();
+        }
+    });
+}
+
+async function rejectNotification(id) {
+    if (!confirm('Bu ödeme bildirimi reddedilsin mi?')) return;
     try {
-        await apiCall(`/api/notifications/${id}/status?status=${encodeURIComponent(newStatus)}`, { method: 'POST' });
-        showToast(`Bildirim başarıyla '${newStatus}' durumuna getirildi.`);
+        await apiCall(`/api/notifications/${id}/reject`, { method: 'POST' });
+        showToast('Bildirim reddedildi.');
         loadAdminData();
     } catch (err) {
         showToast('Hata: ' + err.message, true);
@@ -447,6 +540,23 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    // 8. Form Dialog
+    const dialog = document.getElementById('formDialog');
+    document.getElementById('dialogCancel').addEventListener('click', () => dialog.close());
+    document.getElementById('dialogForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const submitButton = document.getElementById('dialogSubmit');
+        submitButton.disabled = true;
+        try {
+            await onDialogSubmit(new FormData(e.target));
+            dialog.close();
+        } catch (err) {
+            document.getElementById('dialogError').textContent = err.message;
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
 
     // Oturum kapanırken sayfa yenilendiği için mesajı burada gösteriyoruz
     const message = sessionStorage.getItem('ays_message');

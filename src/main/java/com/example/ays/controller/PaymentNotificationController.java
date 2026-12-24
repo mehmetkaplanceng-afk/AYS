@@ -1,5 +1,6 @@
 package com.example.ays.controller;
 
+import com.example.ays.dto.NotificationApproveRequest;
 import com.example.ays.dto.PaymentNotificationCreateRequest;
 import com.example.ays.entity.AppUser;
 import com.example.ays.entity.PaymentNotification;
@@ -9,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -40,11 +42,19 @@ public class PaymentNotificationController {
         return paymentNotificationService.findAll(user);
     }
 
-    @PostMapping("/{id}/status")
-    public PaymentNotification updateStatus(@RequestHeader("Authorization") String authorization,
-                                            @org.springframework.web.bind.annotation.PathVariable Long id,
-                                            @org.springframework.web.bind.annotation.RequestParam String status) {
+    @PostMapping("/{id}/approve")
+    public PaymentNotification approve(@RequestHeader("Authorization") String authorization,
+                                       @PathVariable Long id,
+                                       @Valid @RequestBody NotificationApproveRequest request) {
         AppUser user = currentUserService.fromAuthorization(authorization);
-        return paymentNotificationService.updateStatus(id, status, user);
+        currentUserService.requireAdmin(user);
+        return paymentNotificationService.approve(id, request);
+    }
+
+    @PostMapping("/{id}/reject")
+    public PaymentNotification reject(@RequestHeader("Authorization") String authorization, @PathVariable Long id) {
+        AppUser user = currentUserService.fromAuthorization(authorization);
+        currentUserService.requireAdmin(user);
+        return paymentNotificationService.reject(id);
     }
 }

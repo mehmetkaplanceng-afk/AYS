@@ -32,5 +32,5 @@ public class PaymentNotification {
     private BigDecimal amount;
     private String description;
     private LocalDateTime notificationDate;
-    private String status; // PENDING, APPROVED, REJECTED
+    private String status; // Bekliyor, Onaylandı, Reddedildi
 }

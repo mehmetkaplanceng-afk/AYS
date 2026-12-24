@@ -233,6 +233,7 @@
                                             <th>Tutar</th>
                                             <th>Son Ödeme Tarihi</th>
                                             <th>Durum</th>
+                                            <th style="text-align: right;">İşlem</th>
                                         </tr>
                                     </thead>
                                     <tbody id="duesTableBody"></tbody>
@@ -434,6 +435,22 @@
             </section>
         </main>
     </div>
+
+    <!-- FORM DIALOG (başlık ve alanları app.js doldurur) -->
+    <dialog class="dialog" id="formDialog" aria-labelledby="dialogTitle">
+        <form id="dialogForm">
+            <div>
+                <h3 class="card-title" id="dialogTitle"></h3>
+                <p class="card-subtitle" id="dialogText"></p>
+            </div>
+            <div class="dialog-fields" id="dialogFields"></div>
+            <p class="dialog-error" id="dialogError" role="alert"></p>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-secondary" id="dialogCancel">Vazgeç</button>
+                <button type="submit" class="btn btn-primary" id="dialogSubmit"></button>
+            </div>
+        </form>
+    </dialog>
 
     <!-- TOAST NOTIFICATION -->
     <div class="toast" id="toast"></div>
