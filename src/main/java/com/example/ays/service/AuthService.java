@@ -6,7 +6,8 @@ import com.example.ays.dto.RegisterRequest;
 import com.example.ays.entity.AppUser;
 import com.example.ays.entity.AuthToken;
 import com.example.ays.enums.UserRole;
-import com.example.ays.exception.ResourceNotFoundException;
+import com.example.ays.exception.ConflictException;
+import com.example.ays.exception.UnauthorizedException;
 import com.example.ays.repository.AppUserRepository;
 import com.example.ays.repository.AuthTokenRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,12 +24,13 @@ public class AuthService {
 
     private final AppUserRepository appUserRepository;
     private final AuthTokenRepository authTokenRepository;
+    private final CurrentUserService currentUserService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (appUserRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email already registered");
+            throw new ConflictException("Bu e-posta adresi zaten kayıtlı.");
         }
 
         UserRole role = appUserRepository.count() == 0 ? UserRole.ADMIN : UserRole.USER;
@@ -45,13 +47,18 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         AppUser user = appUserRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new ResourceNotFoundException("Invalid email or password"));
+                .orElseThrow(() -> new UnauthorizedException("E-posta veya şifre hatalı."));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new ResourceNotFoundException("Invalid email or password");
+            throw new UnauthorizedException("E-posta veya şifre hatalı.");
         }
 
         return createToken(user);
+    }
+
+    @Transactional
+    public void logout(String authorization) {
+        authTokenRepository.deleteByToken(currentUserService.tokenOf(authorization));
     }
 
     private AuthResponse createToken(AppUser user) {

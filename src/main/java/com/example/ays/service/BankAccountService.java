@@ -3,6 +3,7 @@ package com.example.ays.service;
 import com.example.ays.dto.BankAccountCreateRequest;
 import com.example.ays.entity.AppUser;
 import com.example.ays.entity.BankAccount;
+import com.example.ays.exception.ConflictException;
 import com.example.ays.exception.ResourceNotFoundException;
 import com.example.ays.repository.BankAccountRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,10 @@ public class BankAccountService {
 
     @Transactional
     public BankAccount create(BankAccountCreateRequest request, AppUser user) {
+        if (bankAccountRepository.existsByIban(request.getIban())) {
+            throw new ConflictException("Bu IBAN ile kayıtlı bir hesap zaten var.");
+        }
+
         BankAccount bankAccount = BankAccount.builder()
                 .accountName(request.getAccountName())
                 .iban(request.getIban())
@@ -40,7 +45,7 @@ public class BankAccountService {
     @Transactional(readOnly = true)
     public BankAccount findById(Long id, AppUser user) {
         return currentUserService.isAdmin(user)
-                ? bankAccountRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Bank account not found: " + id))
-                : bankAccountRepository.findByIdAndOwnerId(id, user.getId()).orElseThrow(() -> new ResourceNotFoundException("Bank account not found: " + id));
+                ? bankAccountRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id))
+                : bankAccountRepository.findByIdAndOwnerId(id, user.getId()).orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id));
     }
 }

@@ -1,11 +1,9 @@
 package com.example.ays.config;
 
-import com.example.ays.entity.AppUser;
-import com.example.ays.enums.UserRole;
+import com.example.ays.exception.UnauthorizedException;
 import com.example.ays.service.CurrentUserService;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -14,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -30,54 +29,37 @@ public class SwaggerAuthFilter implements Filter {
             throws IOException, ServletException {
 
         HttpServletRequest req = (HttpServletRequest) request;
-        HttpServletResponse res = (HttpServletResponse) response;
 
-        String path = req.getRequestURI();
+        // getRequestURI() adresi istemcinin yazdığı gibi verir; "/%763/api-docs" gibi kodlanmış
+        // yollar filtreyi atlatırdı. getServletPath() çözülmüş ve sadeleştirilmiş yolu verir.
+        String path = req.getServletPath();
+        boolean apiDocs = path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs");
 
-        if (path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs")) {
-            String token = null;
-
-            if (req.getCookies() != null) {
-                for (Cookie cookie : req.getCookies()) {
-                    if ("ays_token".equals(cookie.getName())) {
-                        token = cookie.getValue();
-                    }
-                }
-            }
-
-            if (token == null) {
-                String authHeader = req.getHeader("Authorization");
-                if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                    token = authHeader.substring(7);
-                }
-            }
-
-            if (token != null) {
-                try {
-                    AppUser user = currentUserService.fromAuthorization("Bearer " + token);
-                    if (user.getRole() == UserRole.ADMIN) {
-                        chain.doFilter(request, response);
-                        return;
-                    }
-                } catch (Exception e) {
-                    // Ignore, proceed to 403
-                }
-            }
-
-            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Access Denied: Admin role required for API Docs");
+        if (apiDocs && !isAdmin(req)) {
+            ((HttpServletResponse) response).sendError(HttpServletResponse.SC_FORBIDDEN,
+                    "Access Denied: Admin role required for API Docs");
             return;
         }
 
         chain.doFilter(request, response);
     }
 
-    @Override
-    public void init(FilterConfig filterConfig) throws ServletException {
-        // no-op
+    private boolean isAdmin(HttpServletRequest request) {
+        try {
+            return currentUserService.isAdmin(currentUserService.fromAuthorization(authorizationOf(request)));
+        } catch (UnauthorizedException e) {
+            return false;
+        }
     }
 
-    @Override
-    public void destroy() {
-        // no-op
+    private String authorizationOf(HttpServletRequest request) {
+        if (request.getCookies() != null) {
+            for (Cookie cookie : request.getCookies()) {
+                if ("ays_token".equals(cookie.getName())) {
+                    return "Bearer " + cookie.getValue();
+                }
+            }
+        }
+        return request.getHeader(HttpHeaders.AUTHORIZATION);
     }
 }

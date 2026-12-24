@@ -47,6 +47,7 @@ public class Expense {
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bank_transaction_id")
+    @JsonIgnore
     private BankTransaction bankTransaction;
 
     @ManyToOne(optional = false)

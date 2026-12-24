@@ -3,20 +3,15 @@ package com.example.ays.service;
 import com.example.ays.dto.DuesCreateRequest;
 import com.example.ays.dto.DuesPayRequest;
 import com.example.ays.entity.AppUser;
-import com.example.ays.entity.BankAccount;
-import com.example.ays.entity.BankTransaction;
 import com.example.ays.entity.Dues;
 import com.example.ays.enums.PaymentStatus;
 import com.example.ays.enums.TransactionType;
 import com.example.ays.exception.ResourceNotFoundException;
-import com.example.ays.repository.BankAccountRepository;
-import com.example.ays.repository.BankTransactionRepository;
 import com.example.ays.repository.DuesRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -24,9 +19,7 @@ import java.util.List;
 public class DuesService {
 
     private final DuesRepository duesRepository;
-    private final BankAccountRepository bankAccountRepository;
-    private final BankTransactionRepository bankTransactionRepository;
-    private final CurrentUserService currentUserService;
+    private final LedgerService ledgerService;
 
     @Transactional(readOnly = true)
     public List<Dues> findAll(AppUser user) {
@@ -46,33 +39,23 @@ public class DuesService {
     }
 
     @Transactional
-    public Dues payDues(Long duesId, DuesPayRequest request, AppUser user) {
-        Dues dues = currentUserService.isAdmin(user)
-                ? duesRepository.findById(duesId).orElseThrow(() -> new ResourceNotFoundException("Dues not found: " + duesId))
-                : duesRepository.findByIdAndOwnerId(duesId, user.getId()).orElseThrow(() -> new ResourceNotFoundException("Dues not found: " + duesId));
-
+    public Dues payDues(Long duesId, DuesPayRequest request) {
+        Dues dues = findForUpdate(duesId);
         if (dues.getStatus() == PaymentStatus.PAID) {
             return dues;
         }
+        return markAsPaid(dues, request.getBankAccountId());
+    }
 
-        BankAccount account = currentUserService.isAdmin(user)
-                ? bankAccountRepository.findById(request.getBankAccountId()).orElseThrow(() -> new ResourceNotFoundException("Bank account not found: " + request.getBankAccountId()))
-                : bankAccountRepository.findByIdAndOwnerId(request.getBankAccountId(), user.getId()).orElseThrow(() -> new ResourceNotFoundException("Bank account not found: " + request.getBankAccountId()));
-
-        account.setBalance(account.getBalance().add(dues.getAmount()));
-
-        BankTransaction transaction = BankTransaction.builder()
-                .bankAccount(account)
-                .type(TransactionType.INCOME)
-                .amount(dues.getAmount())
-                .description("Aidat ödemesi - Daire: " + dues.getApartmentNo())
-                .transactionDate(LocalDateTime.now())
-                .build();
-
+    private Dues markAsPaid(Dues dues, Long bankAccountId) {
+        dues.setBankTransaction(ledgerService.recordTransaction(
+                bankAccountId, TransactionType.INCOME, dues.getAmount(), "Aidat ödemesi - Daire: " + dues.getApartmentNo()));
         dues.setStatus(PaymentStatus.PAID);
-        dues.setBankTransaction(bankTransactionRepository.save(transaction));
-
-        bankAccountRepository.save(account);
         return duesRepository.save(dues);
+    }
+
+    private Dues findForUpdate(Long id) {
+        return duesRepository.findWithLockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Aidat bulunamadı: " + id));
     }
 }

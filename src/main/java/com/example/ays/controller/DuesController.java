@@ -49,6 +49,6 @@ public class DuesController {
                         @Valid @RequestBody DuesPayRequest request) {
         AppUser user = currentUserService.fromAuthorization(authorization);
         currentUserService.requireAdmin(user);
-        return duesService.payDues(id, request, user);
+        return duesService.payDues(id, request);
     }
 }

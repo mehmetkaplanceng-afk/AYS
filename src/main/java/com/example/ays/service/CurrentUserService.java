@@ -2,28 +2,44 @@ package com.example.ays.service;
 
 import com.example.ays.entity.AppUser;
 import com.example.ays.enums.UserRole;
-import com.example.ays.exception.ResourceNotFoundException;
+import com.example.ays.exception.ForbiddenException;
+import com.example.ays.exception.UnauthorizedException;
 import com.example.ays.repository.AuthTokenRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+
 @Service
-@RequiredArgsConstructor
 public class CurrentUserService {
 
+    private static final String BEARER = "Bearer ";
+
     private final AuthTokenRepository authTokenRepository;
+    private final Duration sessionMaxAge;
+
+    public CurrentUserService(AuthTokenRepository authTokenRepository,
+                              @Value("${ays.session.max-age}") Duration sessionMaxAge) {
+        this.authTokenRepository = authTokenRepository;
+        this.sessionMaxAge = sessionMaxAge;
+    }
 
     @Transactional(readOnly = true)
     public AppUser fromAuthorization(String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
-            throw new ResourceNotFoundException("Login required");
-        }
-
-        String token = authorization.substring("Bearer ".length());
-        return authTokenRepository.findByToken(token)
-                .orElseThrow(() -> new ResourceNotFoundException("Invalid session"))
+        LocalDateTime oldestValid = LocalDateTime.now().minus(sessionMaxAge);
+        return authTokenRepository.findByToken(tokenOf(authorization))
+                .filter(token -> token.getCreatedAt().isAfter(oldestValid))
+                .orElseThrow(() -> new UnauthorizedException("Oturumunuz geçersiz veya süresi dolmuş. Lütfen tekrar giriş yapın."))
                 .getUser();
+    }
+
+    public String tokenOf(String authorization) {
+        if (authorization == null || !authorization.startsWith(BEARER)) {
+            throw new UnauthorizedException("Oturum açmanız gerekiyor.");
+        }
+        return authorization.substring(BEARER.length());
     }
 
     public boolean isAdmin(AppUser user) {
@@ -32,7 +48,7 @@ public class CurrentUserService {
 
     public void requireAdmin(AppUser user) {
         if (!isAdmin(user)) {
-            throw new com.example.ays.exception.ResourceNotFoundException("Access Denied: Admin role required");
+            throw new ForbiddenException("Bu işlem için yönetici yetkisi gerekiyor.");
         }
     }
 }

@@ -1,8 +1,10 @@
 package com.example.ays.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,10 +16,12 @@ import java.time.LocalDate;
 public class DuesCreateRequest {
 
     @NotBlank
+    @Size(max = 255)
     private String apartmentNo;
 
     @NotNull
     @DecimalMin(value = "0.01")
+    @Digits(integer = 17, fraction = 2)
     private BigDecimal amount;
 
     @NotNull

@@ -26,6 +26,6 @@ public class BankIntegrationController {
                              @Valid @RequestBody BankTopUpRequest request) {
         AppUser user = currentUserService.fromAuthorization(authorization);
         currentUserService.requireAdmin(user);
-        return bankIntegrationService.topUp(request, user);
+        return bankIntegrationService.topUp(request);
     }
 }
