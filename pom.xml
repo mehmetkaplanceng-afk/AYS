@@ -19,6 +19,9 @@
 
     <properties>
         <java.version>17</java.version>
+        <!-- Spring Boot 4.2.1 ile gelen H2 2.5.252, uygulama aniden kapanırsa kaydedilmiş son işlemleri
+             kaybedebiliyor (h2database#4446). Spring Boot en az 2.6.260'ı getirdiğinde bu satır kaldırılabilir. -->
+        <h2.version>2.6.260</h2.version>
     </properties>
 
     <dependencies>
