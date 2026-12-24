@@ -21,15 +21,18 @@
 ## Özellikler
 
 ### Genel
-- 🔐 **Rol Tabanlı Kimlik Doğrulama** — Token tabanlı oturum yönetimi; ilk kayıt olan kullanıcı otomatik olarak **Yönetici (Admin)** olur, sonraki kayıtlar **Site Sakini (User)** rolünü alır.
+- 🔐 **Rol Tabanlı Kimlik Doğrulama** — Token tabanlı oturum yönetimi; ilk kayıt olan kullanıcı otomatik olarak **Yönetici (Admin)** olur, sonraki kayıtlar **Site Sakini (User)** rolünü alır. Oturum, çıkış yapınca veya 7 gün sonra sona erer.
+- 🔑 **Şifre Değiştirme** — Her kullanıcı kendi şifresini değiştirebilir; diğer cihazlardaki oturumları kapanır.
 - 💾 **Kalıcı Dosya Veritabanı** — H2 dosya modu ile sunucu yeniden başlatıldığında veriler silinmez; `data/aysdb.mv.db` dosyasında saklanır.
 - 📱 **Tek Sayfalık Uygulama** — Harici framework olmadan Vanilla JS ile yazılmış, localStorage & cookie tabanlı oturum yönetimi.
 
 ### Yönetici (Admin) Paneli
-- 🏦 **Banka Hesabı & Kasa Yönetimi** — Apartman adına hesap ve kasa tanımlama, IBAN ve bakiye takibi.
-- 📋 **Aidat Yönetimi** — Daire bazında aidat tahakkuku ve ödeme durumu takibi.
+- 🏦 **Banka Hesabı & Kasa Yönetimi** — Apartman adına hesap ve kasa tanımlama, düzenleme, IBAN ve bakiye takibi.
+- 📋 **Aidat Yönetimi** — Daire bazında aidat tahakkuku, hesap seçerek ödeme alma ve ödeme durumu takibi.
 - 💸 **Gider Yönetimi** — Kategori bazlı gider girişi, seçili hesaptan otomatik bakiye düşümü.
-- ✅ **Ödeme Bildirimi Onay Sistemi** — Sakinlerin yaptığı ödeme bildirimlerini **Onayla / Reddet** butonlarıyla tek tıkta işleme alma.
+- ✅ **Ödeme Bildirimi Onay Sistemi** — Onaylarken paranın girdiği hesap ve ödemeyle kapanan aidatlar seçilir; hesap bakiyesi ve aidat durumu birlikte güncellenir.
+- ↩️ **Yanlış Kaydı Geri Alma** — Silinen giderin tutarı hesaba geri eklenir, silinen ödenmiş aidatın tutarı hesaptan geri düşülür.
+- 👥 **Kullanıcı Yönetimi** — Başka kullanıcılara yönetici yetkisi verme ve şifresini unutanlara yeni şifre belirleme.
 - 🔒 **Swagger UI Koruması** — API dokümantasyonuna sadece oturum açmış admin kullanıcıları erişebilir (çerez tabanlı token doğrulama).
 
 ### Kullanıcı (Site Sakini) Paneli
@@ -59,17 +62,19 @@
 ```
 AYS/
 ├── src/
+│   ├── test/java/com/example/ays/               # API testleri
 │   └── main/
 │       ├── java/com/example/ays/
 │       │   ├── config/
 │       │   │   └── SwaggerAuthFilter.java      # Swagger'ı admin'e kısıtlayan filtre
 │       │   ├── controller/
-│       │   │   ├── AuthController.java          # Kayıt & Giriş
+│       │   │   ├── AuthController.java          # Kayıt, giriş, çıkış, şifre değiştirme
 │       │   │   ├── BankAccountController.java   # Banka hesabı işlemleri (Admin)
 │       │   │   ├── BankIntegrationController.java # Bakiye yükleme (Admin)
 │       │   │   ├── DuesController.java          # Aidat yönetimi
 │       │   │   ├── ExpenseController.java       # Gider yönetimi
-│       │   │   └── PaymentNotificationController.java # Ödeme bildirimleri
+│       │   │   ├── PaymentNotificationController.java # Ödeme bildirimleri
+│       │   │   └── UserController.java          # Kullanıcılar, roller, şifre belirleme (Admin)
 │       │   ├── dto/                             # İstek/Yanıt DTO'ları
 │       │   ├── entity/                          # JPA Entity sınıfları
 │       │   ├── enums/                           # Rol ve durum enum'ları
@@ -83,6 +88,7 @@ AYS/
 │           │   └── app.js                       # SPA mantığı
 │           └── application.properties           # Uygulama yapılandırması
 ├── data/                                        # H2 kalıcı veritabanı dosyaları (Git'e dahil değil)
+├── baslat.cmd                                   # Windows'ta uygulamayı başlatır
 ├── pom.xml
 └── README.md
 ```
@@ -93,7 +99,10 @@ AYS/
 
 ### Gereksinimler
 
-Proje kendi araçlarını içermektedir, sistemde Java veya Maven kurulu olması **zorunlu değildir**.
+- Java 17 veya üzeri ve Maven 3.9
+- İlk çalıştırmada bağımlılıkların indirilmesi için internet bağlantısı
+
+Proje klasöründe `.tools/` varsa Java ve Maven oradan kullanılır, ayrıca kurulmaları gerekmez. Bu klasör boyutu nedeniyle Git'e dahil **değildir**; depoyu klonladıysanız Java ve Maven'i kendiniz kurmalısınız.
 
 ### 1. Depoyu Klonlayın
 
@@ -104,15 +113,15 @@ cd ays
 
 ### 2. Uygulamayı Başlatın
 
-**Windows (Dahili JDK ve Maven ile):**
+**Windows:** `baslat.cmd` dosyasına çift tıklayın veya terminalden çalıştırın:
 
 ```powershell
-$env:JAVA_HOME = "$(Get-Location)\.tools\jdk-17.0.20.1+1"
-$env:PATH = "$env:JAVA_HOME\bin;$(Get-Location)\.tools\apache-maven-3.9.16\bin;$env:PATH"
-mvn spring-boot:run
+.\baslat.cmd
 ```
 
-**Sistem JDK/Maven ile:**
+> Java, yolunda "ş" gibi harfler bulunan bir klasörden açılamayabiliyor. Betik bu yüzden proje klasörünü boş bir sürücü harfine (ör. `Z:`) bağlar ve uygulama durunca bağlantıyı kaldırır. Pencereyi doğrudan kapatırsanız sürücü, Windows oturumu kapanana kadar görünür; sonraki başlatmada yeniden kullanılır.
+
+**macOS / Linux:**
 
 ```bash
 mvn spring-boot:run
@@ -124,9 +133,8 @@ mvn spring-boot:run
 |---|---|
 | `http://localhost:8081` | Ana uygulama arayüzü |
 | `http://localhost:8081/swagger-ui.html` | API Dokümantasyonu (yalnızca Admin) |
-| `http://localhost:8081/h2-console` | Veritabanı yönetim konsolu |
 
-> **Not:** H2 Console bağlantı bilgileri: JDBC URL: `jdbc:h2:file:./data/aysdb`, Kullanıcı: `sa`, Şifre: *(boş)*
+> **Veritabanı konsolu:** H2 Console veritabanına şifresiz erişim verdiği için kapalı gelir. Gerekirse `application.properties` içinde `spring.h2.console.enabled=true` yapıp uygulamayı yeniden başlatın, işiniz bitince tekrar kapatın. Adres: `http://localhost:8081/h2-console`, JDBC URL: `jdbc:h2:file:./data/aysdb`, Kullanıcı: `sa`, Şifre: *(boş)*
 
 ---
 
@@ -134,17 +142,21 @@ mvn spring-boot:run
 
 | İşlem | Yönetici (Admin) | Site Sakini (User) |
 |---|:---:|:---:|
-| Banka hesabı ekleme | ✅ | ❌ |
-| Aidat tahakkuku | ✅ | ❌ |
-| Gider girişi | ✅ | ❌ |
+| Banka hesabı ekleme, düzenleme, silme | ✅ | ❌ |
+| Aidat tahakkuku, ödeme alma, silme | ✅ | ❌ |
+| Gider girişi ve silme | ✅ | ❌ |
 | Ödeme bildirimlerini onaylama/reddetme | ✅ | ❌ |
+| Rol değiştirme, kullanıcıya yeni şifre belirleme | ✅ | ❌ |
 | Swagger UI'a erişim | ✅ | ❌ |
 | Aidat çizelgesini görüntüleme | ✅ | ✅ |
 | Giderleri görüntüleme | ✅ | ✅ |
 | Ödeme bildirimi gönderme | ❌ | ✅ |
 | Kendi bildirim geçmişini görüntüleme | — | ✅ |
+| Kendi şifresini değiştirme | ✅ | ✅ |
 
-> 🔑 Sisteme ilk kaydolan kullanıcı otomatik olarak **Yönetici** rolünü alır. Sonraki tüm kayıtlar **Site Sakini** rolüyle sisteme katılır.
+> 🔑 Sisteme ilk kaydolan kullanıcı otomatik olarak **Yönetici** rolünü alır. Sonraki tüm kayıtlar **Site Sakini** rolüyle sisteme katılır; yönetici, **Kullanıcılar** sekmesinden başkalarına da yönetici yetkisi verebilir.
+>
+> Unutulan bir şifreyi yalnızca bir yönetici yenileyebilir. Tek yönetici kendi şifresini unutursa sisteme girilemeyeceği için en az iki yönetici tanımlamanız önerilir.
 
 ---
 
@@ -155,22 +167,34 @@ Swagger UI, oturum açmış yöneticiler için `http://localhost:8081/swagger-ui
 ### Temel Uç Noktalar
 
 ```
-POST   /api/auth/register            Yeni kullanıcı kaydı
-POST   /api/auth/login               Giriş (token döner)
+POST   /api/auth/register              Yeni kullanıcı kaydı
+POST   /api/auth/login                 Giriş (token döner)
+POST   /api/auth/logout                Çıkış (token geçersiz olur)
+POST   /api/auth/password              Kendi şifresini değiştir (yeni token döner)
 
-GET    /api/bank-accounts            Banka hesaplarını listele (Admin)
-POST   /api/bank-accounts            Yeni hesap ekle (Admin)
-POST   /api/bank-integrations/top-up Hesaba para yükle (Admin)
+GET    /api/users                      Kullanıcıları listele (Admin)
+POST   /api/users/{id}/role            Rol değiştir (Admin)
+POST   /api/users/{id}/password        Kullanıcıya yeni şifre belirle (Admin)
 
-GET    /api/dues                     Aidatları listele (Herkese açık)
-POST   /api/dues                     Aidat oluştur (Admin)
+GET    /api/bank-accounts              Banka hesaplarını listele (Admin)
+POST   /api/bank-accounts              Yeni hesap ekle (Admin)
+PUT    /api/bank-accounts/{id}         Hesap adını ve IBAN'ı düzenle (Admin)
+DELETE /api/bank-accounts/{id}         Hareket görmemiş hesabı sil (Admin)
+POST   /api/bank-integrations/top-up   Hesaba para yükle (Admin)
 
-GET    /api/expenses                 Giderleri listele (Herkese açık)
-POST   /api/expenses                 Gider ekle (Admin)
+GET    /api/dues                       Aidatları listele (Giriş yapan herkes)
+POST   /api/dues                       Aidat oluştur (Admin)
+POST   /api/dues/{id}/pay              Aidatı seçilen hesaba tahsil et (Admin)
+DELETE /api/dues/{id}                  Aidatı sil, ödenmişse tutarı hesaptan düş (Admin)
 
-GET    /api/notifications            Bildirimleri listele
-POST   /api/notifications            Ödeme bildirimi gönder (User)
-POST   /api/notifications/{id}/status Bildirim durumu güncelle (Admin)
+GET    /api/expenses                   Giderleri listele (Giriş yapan herkes)
+POST   /api/expenses                   Gider ekle (Admin)
+DELETE /api/expenses/{id}              Gideri sil, tutarı hesaba geri ekle (Admin)
+
+GET    /api/notifications              Bildirimleri listele (sakin yalnızca kendininkileri görür)
+POST   /api/notifications              Ödeme bildirimi gönder (User)
+POST   /api/notifications/{id}/approve Bildirimi onayla, tutarı hesaba işle (Admin)
+POST   /api/notifications/{id}/reject  Bildirimi reddet (Admin)
 ```
 
 ---
@@ -180,11 +204,20 @@ POST   /api/notifications/{id}/status Bildirim durumu güncelle (Admin)
 ### Varsayılan Yapılandırma (`application.properties`)
 
 ```properties
-spring.datasource.url=jdbc:h2:file:./data/aysdb;AUTO_SERVER=TRUE;DB_CLOSE_DELAY=-1
+spring.datasource.url=jdbc:h2:file:./data/aysdb;DB_CLOSE_DELAY=-1
 spring.datasource.username=sa
 spring.datasource.password=
 spring.jpa.hibernate.ddl-auto=update
 server.port=8081
+ays.session.max-age=7d
+```
+
+### Testler
+
+Testler bellek içi bir veritabanı kullanır, `data/` klasörüne dokunmaz.
+
+```bash
+mvn test            # Windows'ta: .\baslat.cmd test
 ```
 
 ### MySQL'e Geçiş (İsteğe Bağlı)
