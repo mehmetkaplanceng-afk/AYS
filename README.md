@@ -44,7 +44,7 @@
 
 | Katman | Teknoloji |
 |---|---|
-| **Backend** | Java 17, Spring Boot 3.3.5 |
+| **Backend** | Java 17, Spring Boot 4.2.1 |
 | **Persistence** | Spring Data JPA, Hibernate, H2 (Dosya Modu) |
 | **Güvenlik** | Spring Security Crypto (BCrypt), Token Tabanlı Auth |
 | **API Docs** | SpringDoc OpenAPI 3 (Swagger UI) |
