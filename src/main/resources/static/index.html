@@ -41,7 +41,7 @@
             <form id="registerForm" class="hidden">
                 <div class="form-group">
                     <label>Ad ve Soyad</label>
-                    <input name="fullName" placeholder="Ahmet Yılmaz" required>
+                    <input name="fullName" maxlength="255" placeholder="Ahmet Yılmaz" required>
                 </div>
                 <div class="form-group">
                     <label>E-Posta Adresi</label>
@@ -101,7 +101,7 @@
 
             <!-- Metrics Bar -->
             <section class="metrics-grid">
-                <div class="metric-card">
+                <div class="metric-card" id="balanceCard">
                     <span class="metric-label">Kasa & Banka Toplamı</span>
                     <span class="metric-value" id="metricTotalBalance">0.00 ₺</span>
                     <span class="metric-subtext">Aktif tanımlı hesaplar</span>
@@ -192,11 +192,11 @@
                                 <form id="bankAccountForm">
                                     <div class="form-group">
                                         <label>Hesap Adı</label>
-                                        <input name="accountName" placeholder="Ziraat Ana Kasa" required>
+                                        <input name="accountName" maxlength="255" placeholder="Ziraat Ana Kasa" required>
                                     </div>
                                     <div class="form-group">
                                         <label>IBAN Numarası</label>
-                                        <input name="iban" placeholder="TR00 0000 0000 0000" required>
+                                        <input name="iban" maxlength="255" placeholder="TR00 0000 0000 0000" required>
                                     </div>
                                     <div class="form-row">
                                         <div class="form-group">
@@ -248,7 +248,7 @@
                                 <form id="duesForm">
                                     <div class="form-group">
                                         <label>Daire No</label>
-                                        <input name="apartmentNo" placeholder="Daire 12" required>
+                                        <input name="apartmentNo" maxlength="255" placeholder="Daire 12" required>
                                     </div>
                                     <div class="form-group">
                                         <label>Tutar (₺)</label>
@@ -302,7 +302,7 @@
                                     </div>
                                     <div class="form-group">
                                         <label>Kategori</label>
-                                        <input name="category" placeholder="Asansör Bakımı, Temizlik vb." required>
+                                        <input name="category" maxlength="255" placeholder="Asansör Bakımı, Temizlik vb." required>
                                     </div>
                                     <div class="form-row">
                                         <div class="form-group">
@@ -316,7 +316,7 @@
                                     </div>
                                     <div class="form-group">
                                         <label>Açıklama</label>
-                                        <input name="description" placeholder="Aylık periyodik servis faturası" required>
+                                        <input name="description" maxlength="255" placeholder="Aylık periyodik servis faturası" required>
                                     </div>
                                     <button type="submit" class="btn btn-primary btn-full">Gideri Düş</button>
                                 </form>
@@ -366,7 +366,7 @@
                                 </div>
                                 <div class="form-group">
                                     <label>Açıklama / Dekont Bilgisi</label>
-                                    <textarea name="description" rows="3" placeholder="Örn: 5 No'lu Daire Mart Ayı Aidatı, Garanti Bankası üzerinden havale yapıldı." required></textarea>
+                                    <textarea name="description" rows="3" maxlength="255" placeholder="Örn: 5 No'lu Daire Mart Ayı Aidatı, Garanti Bankası üzerinden havale yapıldı." required></textarea>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-full">Bildirimi Gönder</button>
                             </form>
