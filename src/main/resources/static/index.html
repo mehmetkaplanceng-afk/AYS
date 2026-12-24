@@ -49,7 +49,7 @@
                 </div>
                 <div class="form-group">
                     <label>Şifre (En az 6 karakter)</label>
-                    <input name="password" type="password" minlength="6" placeholder="••••••••" required>
+                    <input name="password" type="password" minlength="6" maxlength="72" placeholder="••••••••" required>
                 </div>
                 <button type="submit" class="btn btn-primary btn-full" style="margin-top: 8px;">Hesap Oluştur</button>
                 <small style="color: var(--text-muted); font-size: 12px; text-align: center; display: block; margin-top: 8px;">
@@ -84,6 +84,7 @@
                         <span class="badge badge-role" id="userRoleBadge">Yönetici</span>
                     </div>
 
+                    <button id="changePasswordButton" class="btn btn-secondary btn-sm">Şifre Değiştir</button>
                     <button id="logoutButton" class="btn btn-secondary btn-sm">Çıkış Yap</button>
                 </div>
             </div>
@@ -131,6 +132,7 @@
                     <button class="tab-btn" onclick="switchAdminTab('tab-bank', this)">Banka Hesapları & Kasalar</button>
                     <button class="tab-btn" onclick="switchAdminTab('tab-dues', this)">Aidat Yönetimi</button>
                     <button class="tab-btn" onclick="switchAdminTab('tab-expenses', this)">Gider & Harcamalar</button>
+                    <button class="tab-btn" onclick="switchAdminTab('tab-users', this)">Kullanıcılar</button>
                 </div>
 
                 <!-- Tab 1: Ödeme Bildirimleri -->
@@ -177,6 +179,7 @@
                                             <th>Hesap / Kasa Adı</th>
                                             <th>IBAN</th>
                                             <th>Bakiye</th>
+                                            <th style="text-align: right;">İşlem</th>
                                         </tr>
                                     </thead>
                                     <tbody id="bankTableBody"></tbody>
@@ -284,6 +287,7 @@
                                             <th>Açıklama</th>
                                             <th>Tutar</th>
                                             <th>Tarih</th>
+                                            <th style="text-align: right;">İşlem</th>
                                         </tr>
                                     </thead>
                                     <tbody id="expensesTableBody"></tbody>
@@ -322,6 +326,31 @@
                                     <button type="submit" class="btn btn-primary btn-full">Gideri Düş</button>
                                 </form>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 5: Kullanıcılar -->
+                <div id="tab-users" class="tab-pane hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3 class="card-title">Kullanıcılar</h3>
+                                <p class="card-subtitle">Yönetici yetkileri ve şifresini unutan kullanıcılar için yeni şifre</p>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Ad Soyad</th>
+                                        <th>E-Posta</th>
+                                        <th>Rol</th>
+                                        <th style="text-align: right;">İşlem</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTableBody"></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>

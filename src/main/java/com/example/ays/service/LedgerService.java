@@ -50,4 +50,12 @@ public class LedgerService {
                 .transactionDate(LocalDateTime.now())
                 .build());
     }
+
+    /** Hareketi silmek yerine ters kaydını ekler; hesap geçmişi bakiyeyle tutarlı kalır. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reverse(BankTransaction transaction) {
+        TransactionType opposite = transaction.getType() == TransactionType.INCOME ? TransactionType.EXPENSE : TransactionType.INCOME;
+        recordTransaction(transaction.getBankAccount().getId(), opposite, transaction.getAmount(),
+                "İptal - " + transaction.getDescription());
+    }
 }

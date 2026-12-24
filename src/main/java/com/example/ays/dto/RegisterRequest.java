@@ -19,7 +19,7 @@ public class RegisterRequest {
     @Size(max = 255)
     private String email;
 
-    @Size(min = 6)
+    @Size(min = 6, max = 72)
     @NotBlank
     private String password;
 }

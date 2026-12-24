@@ -18,4 +18,6 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, Long> 
     Optional<BankAccount> findWithLockById(Long id);
 
     boolean existsByIban(String iban);
+
+    boolean existsByIbanAndIdNot(String iban, Long id);
 }

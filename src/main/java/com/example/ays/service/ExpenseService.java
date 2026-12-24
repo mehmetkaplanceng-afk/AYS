@@ -5,6 +5,7 @@ import com.example.ays.entity.AppUser;
 import com.example.ays.entity.BankTransaction;
 import com.example.ays.entity.Expense;
 import com.example.ays.enums.TransactionType;
+import com.example.ays.exception.ResourceNotFoundException;
 import com.example.ays.repository.ExpenseRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,5 +38,14 @@ public class ExpenseService {
                 .bankTransaction(transaction)
                 .owner(user)
                 .build());
+    }
+
+    /** Gider silinince tutarı hesaba geri eklenir. */
+    @Transactional
+    public void delete(Long id) {
+        Expense expense = expenseRepository.findWithLockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Gider bulunamadı: " + id));
+        ledgerService.reverse(expense.getBankTransaction());
+        expenseRepository.delete(expense);
     }
 }

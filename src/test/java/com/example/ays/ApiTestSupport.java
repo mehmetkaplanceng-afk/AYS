@@ -20,13 +20,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 
 /**
  * Uygulamayı rastgele bir portta ve bellek içi veritabanıyla çalıştırır; gerçek data/ klasörüne dokunmaz.
@@ -141,10 +141,14 @@ abstract class ApiTestSupport {
 
     /** İsteği aynı anda {@code times} kez gönderir. */
     static List<Response> inParallel(int times, Supplier<Response> request) {
-        ExecutorService pool = Executors.newFixedThreadPool(times);
+        return inParallel(Collections.nCopies(times, request));
+    }
+
+    static List<Response> inParallel(List<Supplier<Response>> requests) {
+        ExecutorService pool = Executors.newFixedThreadPool(requests.size());
         try {
-            List<CompletableFuture<Response>> pending = Stream
-                    .generate(() -> CompletableFuture.supplyAsync(request, pool)).limit(times).toList();
+            List<CompletableFuture<Response>> pending = requests.stream()
+                    .map(request -> CompletableFuture.supplyAsync(request, pool)).toList();
             return pending.stream().map(CompletableFuture::join).toList();
         } finally {
             pool.shutdown();

@@ -73,6 +73,16 @@ public class DuesService {
         selected.forEach(dues -> markAsPaid(dues, bankAccountId));
     }
 
+    /** Ödenmiş bir aidat silinirse tahsil edilen tutar hesaptan geri düşülür. */
+    @Transactional
+    public void delete(Long id) {
+        Dues dues = findForUpdate(id);
+        if (dues.getStatus() == PaymentStatus.PAID) {
+            ledgerService.reverse(dues.getBankTransaction());
+        }
+        duesRepository.delete(dues);
+    }
+
     private Dues markAsPaid(Dues dues, Long bankAccountId) {
         dues.setBankTransaction(ledgerService.recordTransaction(
                 bankAccountId, TransactionType.INCOME, dues.getAmount(), "Aidat ödemesi - Daire: " + dues.getApartmentNo()));

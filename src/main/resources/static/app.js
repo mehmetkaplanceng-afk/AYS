@@ -268,13 +268,14 @@ function renderMetrics({ notifications, accounts, dues, expenses }) {
 
 // ================= Load Admin Data =================
 async function loadAdminData() {
-    const [notifications, accounts, dues, expenses] = await Promise.all([
+    const [notifications, accounts, dues, expenses, users] = await Promise.all([
         loadList('Ödeme bildirimleri', '/api/notifications', renderAdminNotifications),
         loadList('Banka hesapları', '/api/bank-accounts', renderBankAccounts),
         loadList('Aidatlar', '/api/dues', renderDues),
-        loadList('Giderler', '/api/expenses', renderExpenses)
+        loadList('Giderler', '/api/expenses', renderExpenses),
+        loadList('Kullanıcılar', '/api/users', renderUsers)
     ]);
-    adminData = { notifications, accounts, dues, expenses };
+    adminData = { notifications, accounts, dues, expenses, users };
     renderMetrics(adminData);
 }
 
@@ -306,6 +307,9 @@ function renderBankAccounts(list) {
         <td><strong>${esc(acc.accountName)}</strong></td>
         <td><code style="font-size: 13px; color: var(--text-secondary);">${esc(acc.iban)}</code></td>
         <td><strong style="color: var(--success);">${formatMoney(acc.balance)}</strong></td>
+        ${actionsCell(
+            actionButton('Düzenle', 'btn-secondary', `editAccount(${acc.id})`),
+            actionButton('Sil', 'btn-danger', `deleteAccount(${acc.id})`))}
     `);
     document.getElementById('expenseAccountSelect').innerHTML = accountOptions(list);
 }
@@ -317,12 +321,32 @@ function accountOptions(accounts) {
 
 function renderDues(list) {
     renderRows('duesTableBody', list, 'Kayıtlı aidat çizelgesi bulunmuyor.', d => duesCells(d) + actionsCell(
-        d.status === 'PAID' ? '' : actionButton('Ödeme Al', 'btn-success', `payDues(${d.id})`)
+        d.status === 'PAID' ? '' : actionButton('Ödeme Al', 'btn-success', `payDues(${d.id})`),
+        actionButton('Sil', 'btn-danger', `deleteDues(${d.id})`)
     ));
 }
 
 function renderExpenses(list) {
-    renderRows('expensesTableBody', list, 'Kayıtlı gider bulunmuyor.', expenseCells);
+    renderRows('expensesTableBody', list, 'Kayıtlı gider bulunmuyor.', e => expenseCells(e) + actionsCell(
+        actionButton('Sil', 'btn-danger', `deleteExpense(${e.id})`)
+    ));
+}
+
+function renderUsers(list) {
+    renderRows('usersTableBody', list, 'Kayıtlı kullanıcı bulunmuyor.', u => {
+        const isAdmin = u.role === 'ADMIN';
+        const actions = u.id === currentUser.userId
+            ? actionsCell('<span style="font-size: 12px; color: var(--text-muted);">Bu hesap</span>')
+            : actionsCell(
+                actionButton(isAdmin ? 'Yöneticiliği Kaldır' : 'Yönetici Yap', 'btn-secondary', `changeRole(${u.id}, '${isAdmin ? 'USER' : 'ADMIN'}')`),
+                actionButton('Şifre Belirle', 'btn-secondary', `resetPassword(${u.id})`));
+        return `
+            <td><strong>${esc(u.fullName)}</strong></td>
+            <td>${esc(u.email)}</td>
+            <td><span class="badge badge-role">${isAdmin ? 'Yönetici' : 'Site Sakini'}</span></td>
+            ${actions}
+        `;
+    });
 }
 
 // ================= Form Dialog =================
@@ -337,6 +361,18 @@ function openDialog({ title, text, fields, submitLabel, onSubmit }) {
     document.getElementById('dialogError').textContent = '';
     onDialogSubmit = onSubmit;
     document.getElementById('formDialog').showModal();
+}
+
+// Onay sorar, isteği gönderir, sonucu bildirir ve listeleri yeniler.
+async function confirmAndRun(question, endpoint, options, successMessage) {
+    if (!confirm(question)) return;
+    try {
+        await apiCall(endpoint, options);
+        showToast(successMessage);
+        loadAdminData();
+    } catch (err) {
+        showToast('Hata: ' + err.message, true);
+    }
 }
 
 // ================= Payment Actions =================
@@ -408,15 +444,107 @@ function approveNotification(id) {
     });
 }
 
-async function rejectNotification(id) {
-    if (!confirm('Bu ödeme bildirimi reddedilsin mi?')) return;
-    try {
-        await apiCall(`/api/notifications/${id}/reject`, { method: 'POST' });
-        showToast('Bildirim reddedildi.');
-        loadAdminData();
-    } catch (err) {
-        showToast('Hata: ' + err.message, true);
-    }
+function rejectNotification(id) {
+    confirmAndRun('Bu ödeme bildirimi reddedilsin mi?',
+        `/api/notifications/${id}/reject`, { method: 'POST' }, 'Bildirim reddedildi.');
+}
+
+// ================= Record Corrections =================
+function deleteDues(id) {
+    const due = adminData.dues.find(d => d.id === id);
+    const question = due.status === 'PAID'
+        ? `${due.apartmentNo} aidatı ödenmiş. Silinirse ${formatMoney(due.amount)} hesaptan geri düşülecek. Silinsin mi?`
+        : `${due.apartmentNo} için ${formatMoney(due.amount)} tutarındaki aidat silinsin mi?`;
+    confirmAndRun(question, `/api/dues/${id}`, { method: 'DELETE' }, 'Aidat silindi.');
+}
+
+function deleteExpense(id) {
+    const expense = adminData.expenses.find(e => e.id === id);
+    confirmAndRun(`"${expense.description}" gideri silinsin mi? ${formatMoney(expense.amount)} hesaba geri eklenecek.`,
+        `/api/expenses/${id}`, { method: 'DELETE' }, 'Gider silindi, tutar hesaba geri eklendi.');
+}
+
+function deleteAccount(id) {
+    const account = adminData.accounts.find(a => a.id === id);
+    confirmAndRun(`${account.accountName} hesabı silinsin mi?`,
+        `/api/bank-accounts/${id}`, { method: 'DELETE' }, 'Hesap silindi.');
+}
+
+function editAccount(id) {
+    const account = adminData.accounts.find(a => a.id === id);
+    openDialog({
+        title: 'Hesabı Düzenle',
+        text: 'Bakiye yalnızca aidat, bildirim ve gider kayıtlarıyla değişir.',
+        fields: `
+            <div class="form-group">
+                <label for="dialogAccountName">Hesap Adı</label>
+                <input id="dialogAccountName" name="accountName" maxlength="255" value="${esc(account.accountName)}" required>
+            </div>
+            <div class="form-group">
+                <label for="dialogIban">IBAN Numarası</label>
+                <input id="dialogIban" name="iban" maxlength="255" value="${esc(account.iban)}" required>
+            </div>
+        `,
+        submitLabel: 'Kaydet',
+        onSubmit: async form => {
+            await apiCall(`/api/bank-accounts/${id}`, { method: 'PUT', body: JSON.stringify(Object.fromEntries(form)) });
+            showToast('Hesap güncellendi.');
+            loadAdminData();
+        }
+    });
+}
+
+// ================= User Management =================
+function changeRole(id, role) {
+    const user = adminData.users.find(u => u.id === id);
+    const question = role === 'ADMIN'
+        ? `${user.fullName} yönetici olsun mu? Kasa, aidat, gider ve kullanıcı işlemlerinin tamamını yapabilir.`
+        : `${user.fullName} kullanıcısının yöneticiliği kaldırılsın mı?`;
+    confirmAndRun(question, `/api/users/${id}/role`, { method: 'POST', body: JSON.stringify({ role }) },
+        'Kullanıcının rolü güncellendi. Tekrar giriş yaptığında geçerli olacak.');
+}
+
+function resetPassword(id) {
+    const user = adminData.users.find(u => u.id === id);
+    openDialog({
+        title: 'Yeni Şifre Belirle',
+        text: `${user.fullName} (${user.email}) bu şifreyle giriş yapacak. Açık oturumları kapanır.`,
+        // Yönetici şifreyi kullanıcıya ileteceği için yazdığını görebilmeli
+        fields: `
+            <div class="form-group">
+                <label for="dialogNewPassword">Yeni Şifre (En az 6 karakter)</label>
+                <input id="dialogNewPassword" name="newPassword" minlength="6" maxlength="72" autocomplete="off" required>
+            </div>
+        `,
+        submitLabel: 'Şifreyi Kaydet',
+        onSubmit: async form => {
+            await apiCall(`/api/users/${id}/password`, { method: 'POST', body: JSON.stringify(Object.fromEntries(form)) });
+            showToast('Kullanıcının şifresi değiştirildi.');
+        }
+    });
+}
+
+function changeOwnPassword() {
+    const passwordField = (name, label, attributes) => `
+        <div class="form-group">
+            <label for="dialog-${name}">${label}</label>
+            <input id="dialog-${name}" name="${name}" type="password" ${attributes} required>
+        </div>
+    `;
+    openDialog({
+        title: 'Şifremi Değiştir',
+        text: 'Diğer cihazlardaki oturumlarınız kapanır.',
+        fields: passwordField('currentPassword', 'Mevcut Şifre', 'autocomplete="current-password"')
+            + passwordField('newPassword', 'Yeni Şifre (En az 6 karakter)', 'minlength="6" maxlength="72" autocomplete="new-password"')
+            + passwordField('newPasswordAgain', 'Yeni Şifre (Tekrar)', 'autocomplete="new-password"'),
+        submitLabel: 'Şifreyi Değiştir',
+        onSubmit: async form => {
+            const { newPasswordAgain, ...data } = Object.fromEntries(form);
+            if (data.newPassword !== newPasswordAgain) throw new Error('Yeni şifreler birbiriyle aynı değil.');
+            startSession(await apiCall('/api/auth/password', { method: 'POST', body: JSON.stringify(data) }));
+            showToast('Şifreniz değiştirildi.');
+        }
+    });
 }
 
 // ================= Load User Data =================
@@ -541,7 +669,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 8. Form Dialog
+    // 8. Change Password
+    document.getElementById('changePasswordButton').addEventListener('click', changeOwnPassword);
+
+    // 9. Form Dialog
     const dialog = document.getElementById('formDialog');
     document.getElementById('dialogCancel').addEventListener('click', () => dialog.close());
     document.getElementById('dialogForm').addEventListener('submit', async (e) => {
