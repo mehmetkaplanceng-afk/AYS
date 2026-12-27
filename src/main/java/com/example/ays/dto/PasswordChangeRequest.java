@@ -12,7 +12,7 @@ public class PasswordChangeRequest {
     @NotBlank
     private String currentPassword;
 
-    @Size(min = 6, max = 72)
+    @Size(min = 8, max = 72)
     @NotBlank
     private String newPassword;
 }

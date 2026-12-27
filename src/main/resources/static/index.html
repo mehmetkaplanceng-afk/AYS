@@ -3,486 +3,165 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f6b5c">
     <title>AYS - Apartman Yönetim Sistemi</title>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 
-    <!-- AUTH WRAPPER (Giriş & Kayıt Ekranı) -->
-    <div class="auth-wrapper" id="authScreen">
-        <div class="auth-container">
-            <div class="auth-brand">
-                <div class="brand-icon">A</div>
-                <div class="brand-text">
-                    <h3>AYS Portal</h3>
-                    <p>Apartman Yönetim & Finans Sistemi</p>
+    <!-- Simgeler: <svg class="icon"><use href="#i-..."> ile kullanılır -->
+    <svg width="0" height="0" class="sprite" aria-hidden="true">
+        <symbol id="i-building" viewBox="0 0 24 24"><path d="M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M15 9h3a1 1 0 0 1 1 1v11M3 21h18M8.5 7h3M8.5 11h3M8.5 15h3"/></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 0 0 4 0"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
+        <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+        <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h15a1 1 0 0 1 1 1v11H5a1 1 0 0 1-1-1zM4 7l11-3v3M16 13h1"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M3 20a6 6 0 0 1 12 0M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5a6 6 0 0 1 3 5.5"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    </svg>
+
+    <!-- ================= GİRİŞ EKRANI ================= -->
+    <main class="auth hidden" id="authScreen">
+        <div class="auth-card">
+            <div class="brand">
+                <span class="brand-mark"><svg class="icon"><use href="#i-building"/></svg></span>
+                <div>
+                    <strong>AYS</strong>
+                    <span>Apartman Yönetim Sistemi</span>
                 </div>
             </div>
 
-            <div class="auth-tabs">
-                <button type="button" class="auth-tab-btn active" id="tabLoginBtn" onclick="switchAuthTab('login')">Giriş Yap</button>
-                <button type="button" class="auth-tab-btn" id="tabRegisterBtn" onclick="switchAuthTab('register')">Hesap Oluştur</button>
-            </div>
-
-            <!-- Giriş Formu -->
-            <form id="loginForm">
-                <div class="form-group">
-                    <label>E-Posta Adresi</label>
-                    <input name="email" type="email" placeholder="ornek@apartman.com" required>
+            <!-- Giriş -->
+            <form id="loginForm" class="auth-view" data-view="giris">
+                <h1>Giriş yapın</h1>
+                <div class="field">
+                    <label for="loginEmail">E-posta adresi</label>
+                    <input id="loginEmail" name="email" type="email" maxlength="255" autocomplete="username" required>
                 </div>
-                <div class="form-group">
-                    <label>Şifre</label>
-                    <input name="password" type="password" placeholder="••••••••" required>
+                <div class="field">
+                    <div class="field-head">
+                        <label for="loginPassword">Şifre</label>
+                        <a href="#sifremi-unuttum">Şifremi unuttum</a>
+                    </div>
+                    <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
                 </div>
-                <button type="submit" class="btn btn-primary btn-full" style="margin-top: 8px;">Giriş Yap</button>
+                <div class="recaptcha"></div>
+                <p class="form-error" role="alert"></p>
+                <button type="submit" class="btn btn-primary">Giriş yap</button>
+                <p class="auth-switch">Hesabınız yok mu? <a href="#kayit">Hesap oluşturun</a></p>
             </form>
 
-            <!-- Kayıt Formu -->
-            <form id="registerForm" class="hidden">
-                <div class="form-group">
-                    <label>Ad ve Soyad</label>
-                    <input name="fullName" maxlength="255" placeholder="Ahmet Yılmaz" required>
+            <!-- Kayıt -->
+            <form id="registerForm" class="auth-view hidden" data-view="kayit">
+                <h1>Hesap oluşturun</h1>
+                <div class="field">
+                    <label for="registerName">Ad soyad</label>
+                    <input id="registerName" name="fullName" maxlength="255" autocomplete="name" required>
                 </div>
-                <div class="form-group">
-                    <label>E-Posta Adresi</label>
-                    <input name="email" type="email" placeholder="ornek@apartman.com" required>
+                <div class="field">
+                    <label for="registerEmail">E-posta adresi</label>
+                    <input id="registerEmail" name="email" type="email" maxlength="255" autocomplete="username" required>
                 </div>
-                <div class="form-group">
-                    <label>Şifre (En az 6 karakter)</label>
-                    <input name="password" type="password" minlength="6" maxlength="72" placeholder="••••••••" required>
+                <div class="field">
+                    <label for="registerPassword">Şifre</label>
+                    <input id="registerPassword" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="registerPasswordHint" required>
+                    <p class="hint" id="registerPasswordHint">En az 8 karakter</p>
                 </div>
-                <button type="submit" class="btn btn-primary btn-full" style="margin-top: 8px;">Hesap Oluştur</button>
-                <small style="color: var(--text-muted); font-size: 12px; text-align: center; display: block; margin-top: 8px;">
-                    * İlk kayıt olan kullanıcı otomatik olarak Yönetici (Admin) yetkisi alır.
-                </small>
+                <div class="recaptcha"></div>
+                <p class="form-error" role="alert"></p>
+                <button type="submit" class="btn btn-primary">Hesap oluştur</button>
+                <p class="auth-switch">Hesabınız var mı? <a href="#giris">Giriş yapın</a></p>
+            </form>
+
+            <!-- Şifremi unuttum -->
+            <form id="forgotForm" class="auth-view hidden" data-view="sifremi-unuttum">
+                <h1>Şifrenizi mi unuttunuz?</h1>
+                <p class="lead" id="forgotText">Hesabınızın e-posta adresini yazın, size yeni şifre belirleme bağlantısı gönderelim.</p>
+                <div id="forgotFields" class="stack">
+                    <div class="field">
+                        <label for="forgotEmail">E-posta adresi</label>
+                        <input id="forgotEmail" name="email" type="email" maxlength="255" autocomplete="username" required>
+                    </div>
+                    <div class="recaptcha"></div>
+                    <p class="form-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary">Bağlantı gönder</button>
+                </div>
+                <p class="auth-switch"><a href="#giris">Giriş ekranına dön</a></p>
+            </form>
+
+            <!-- E-postadaki bağlantıyla yeni şifre -->
+            <form id="resetForm" class="auth-view hidden" data-view="sifre-yenile">
+                <h1>Yeni şifre belirleyin</h1>
+                <div class="field">
+                    <label for="resetPassword">Yeni şifre</label>
+                    <input id="resetPassword" name="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="resetPasswordHint" required>
+                    <p class="hint" id="resetPasswordHint">En az 8 karakter. Diğer cihazlardaki oturumlarınız kapanır.</p>
+                </div>
+                <p class="form-error" role="alert"></p>
+                <button type="submit" class="btn btn-primary">Şifreyi kaydet ve giriş yap</button>
+                <p class="auth-switch"><a href="#sifremi-unuttum">Yeni bağlantı iste</a></p>
             </form>
         </div>
-    </div>
+    </main>
 
-    <!-- MAIN APPLICATION SHELL -->
-    <div class="app-shell hidden" id="appShell">
-        <!-- Header -->
-        <header class="app-header">
-            <div class="header-container">
-                <div class="brand-area">
-                    <div class="brand-icon" style="width: 32px; height: 32px; font-size: 15px;">A</div>
-                    <div class="brand-text">
-                        <h3 style="font-size: 16px; margin: 0;">AYS</h3>
-                    </div>
-                </div>
-
-                <div class="header-actions">
-                    <a id="swaggerLink" href="/swagger-ui.html" target="_blank" class="btn btn-secondary btn-sm hidden">
-                        API Dokümantasyonu
-                    </a>
-                    
-                    <div class="user-profile">
-                        <div class="user-avatar" id="userAvatar">A</div>
-                        <div class="user-details">
-                            <span class="user-name" id="userName">Kullanıcı</span>
-                        </div>
-                        <span class="badge badge-role" id="userRoleBadge">Yönetici</span>
-                    </div>
-
-                    <button id="changePasswordButton" class="btn btn-secondary btn-sm">Şifre Değiştir</button>
-                    <button id="logoutButton" class="btn btn-secondary btn-sm">Çıkış Yap</button>
-                </div>
+    <!-- ================= UYGULAMA ================= -->
+    <div class="app hidden" id="appShell">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-mark"><svg class="icon"><use href="#i-building"/></svg></span>
+                <strong>AYS</strong>
             </div>
+            <details class="account" id="accountMenu">
+                <summary>
+                    <span class="avatar" id="userAvatar" aria-hidden="true"></span>
+                    <span class="account-name" id="userName"></span>
+                </summary>
+                <div class="account-panel">
+                    <p id="userInfo"></p>
+                    <button type="button" id="changePasswordButton">Şifremi değiştir</button>
+                    <a id="settingsLink" href="#ayarlar">Ayarlar</a>
+                    <a id="swaggerLink" href="/swagger-ui.html" target="_blank" rel="noopener">API dokümantasyonu</a>
+                    <button type="button" id="logoutButton">Çıkış yap</button>
+                </div>
+            </details>
         </header>
 
-        <!-- Main Content -->
-        <main class="app-main">
-            <!-- Welcome Hero -->
-            <section class="welcome-card">
-                <div class="welcome-content">
-                    <h1 id="welcomeTitle">Hoş Geldiniz</h1>
-                    <p id="welcomeSubtitle">Apartman yönetim paneli ve ödeme takip ekranı.</p>
-                </div>
-            </section>
+        <nav class="nav" id="nav" aria-label="Bölümler"></nav>
 
-            <!-- Metrics Bar -->
-            <section class="metrics-grid">
-                <div class="metric-card" id="balanceCard">
-                    <span class="metric-label">Kasa & Banka Toplamı</span>
-                    <span class="metric-value" id="metricTotalBalance">0.00 ₺</span>
-                    <span class="metric-subtext">Aktif tanımlı hesaplar</span>
-                </div>
-                <div class="metric-card">
-                    <span class="metric-label">Bekleyen Ödeme Bildirimleri</span>
-                    <span class="metric-value" id="metricPendingCount" style="color: var(--warning);">0</span>
-                    <span class="metric-subtext">Onay bekleyen sakin bildirimleri</span>
-                </div>
-                <div class="metric-card">
-                    <span class="metric-label">Toplam Aidat Kayıtları</span>
-                    <span class="metric-value" id="metricTotalDues">0.00 ₺</span>
-                    <span class="metric-subtext">Sistemde kayıtlı toplam aidat</span>
-                </div>
-                <div class="metric-card">
-                    <span class="metric-label">Toplam Giderler</span>
-                    <span class="metric-value" id="metricTotalExpenses" style="color: var(--danger);">0.00 ₺</span>
-                    <span class="metric-subtext">Kasadan yapılan harcamalar</span>
-                </div>
-            </section>
-
-            <!-- ================= ADMIN PANEL ================= -->
-            <section id="adminPanel" class="hidden">
-                <!-- Navigation Tabs -->
-                <div class="tab-navigation">
-                    <button class="tab-btn active" onclick="switchAdminTab('tab-notifications', this)">Ödeme Bildirimleri</button>
-                    <button class="tab-btn" onclick="switchAdminTab('tab-bank', this)">Banka Hesapları & Kasalar</button>
-                    <button class="tab-btn" onclick="switchAdminTab('tab-dues', this)">Aidat Yönetimi</button>
-                    <button class="tab-btn" onclick="switchAdminTab('tab-expenses', this)">Gider & Harcamalar</button>
-                    <button class="tab-btn" onclick="switchAdminTab('tab-users', this)">Kullanıcılar</button>
-                </div>
-
-                <!-- Tab 1: Ödeme Bildirimleri -->
-                <div id="tab-notifications" class="tab-pane">
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <h3 class="card-title">Sakin Ödeme Bildirimleri</h3>
-                                <p class="card-subtitle">Site sakinlerinin banka veya elden yaptığı ödemelerin onay kuyruğu</p>
-                            </div>
-                        </div>
-                        <div class="table-responsive">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Sakin / Gönderen</th>
-                                        <th>Tutar</th>
-                                        <th>Açıklama / Dekont Notu</th>
-                                        <th>Tarih</th>
-                                        <th>Durum</th>
-                                        <th style="text-align: right;">İşlem</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="adminNotificationsTable"></tbody>
-                            </table>
-                        </div>
+        <main class="content">
+            <section class="metrics" id="metrics" aria-label="Özet"></section>
+            <section class="panel" aria-labelledby="viewTitle">
+                <div class="panel-head">
+                    <div>
+                        <h1 id="viewTitle"></h1>
+                        <p id="viewText"></p>
                     </div>
+                    <button type="button" class="btn btn-primary" id="viewAction">
+                        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span id="viewActionLabel"></span>
+                    </button>
                 </div>
-
-                <!-- Tab 2: Banka Hesapları & Kasalar -->
-                <div id="tab-bank" class="tab-pane hidden">
-                    <div class="panel-grid">
-                        <div class="card">
-                            <div class="card-header">
-                                <div>
-                                    <h3 class="card-title">Tanımlı Hesaplar</h3>
-                                    <p class="card-subtitle">Apartman adına açılmış banka hesapları ve nakit kasaları</p>
-                                </div>
-                            </div>
-                            <div class="table-responsive">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Hesap / Kasa Adı</th>
-                                            <th>IBAN</th>
-                                            <th>Bakiye</th>
-                                            <th style="text-align: right;">İşlem</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="bankTableBody"></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="card">
-                            <div class="card-header">
-                                <h3 class="card-title">Yeni Hesap / Kasa Ekle</h3>
-                            </div>
-                            <div class="card-body">
-                                <form id="bankAccountForm">
-                                    <div class="form-group">
-                                        <label>Hesap Adı</label>
-                                        <input name="accountName" maxlength="255" placeholder="Ziraat Ana Kasa" required>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>IBAN Numarası</label>
-                                        <input name="iban" maxlength="255" placeholder="TR00 0000 0000 0000" required>
-                                    </div>
-                                    <div class="form-row">
-                                        <div class="form-group">
-                                            <label>Açılış Bakiyesi (₺)</label>
-                                            <input name="balance" type="number" step="0.01" min="0" value="0.00" required>
-                                        </div>
-                                        <div class="form-group">
-                                            <label>Para Birimi</label>
-                                            <input name="currency" value="TRY" maxlength="3" required>
-                                        </div>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary btn-full">Hesabı Kaydet</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tab 3: Aidat Yönetimi -->
-                <div id="tab-dues" class="tab-pane hidden">
-                    <div class="panel-grid">
-                        <div class="card">
-                            <div class="card-header">
-                                <div>
-                                    <h3 class="card-title">Aidat Çizelgesi</h3>
-                                    <p class="card-subtitle">Dairelere tahakkuk ettirilen aylık aidat listesi</p>
-                                </div>
-                            </div>
-                            <div class="table-responsive">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Daire No</th>
-                                            <th>Tutar</th>
-                                            <th>Son Ödeme Tarihi</th>
-                                            <th>Durum</th>
-                                            <th style="text-align: right;">İşlem</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="duesTableBody"></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="card">
-                            <div class="card-header">
-                                <h3 class="card-title">Aidat Tahakkuk Et</h3>
-                            </div>
-                            <div class="card-body">
-                                <form id="duesForm">
-                                    <div class="form-group">
-                                        <label>Daire No</label>
-                                        <input name="apartmentNo" maxlength="255" placeholder="Daire 12" required>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Tutar (₺)</label>
-                                        <input name="amount" type="number" step="0.01" min="1" placeholder="1500.00" required>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Son Ödeme Vadesi</label>
-                                        <input name="dueDate" type="date" required>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary btn-full">Aidatı Kaydet</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tab 4: Giderler -->
-                <div id="tab-expenses" class="tab-pane hidden">
-                    <div class="panel-grid">
-                        <div class="card">
-                            <div class="card-header">
-                                <div>
-                                    <h3 class="card-title">Apartman Giderleri</h3>
-                                    <p class="card-subtitle">Ortak alan harcamaları, faturalar ve bakım giderleri</p>
-                                </div>
-                            </div>
-                            <div class="table-responsive">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Kategori</th>
-                                            <th>Açıklama</th>
-                                            <th>Tutar</th>
-                                            <th>Tarih</th>
-                                            <th style="text-align: right;">İşlem</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="expensesTableBody"></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="card">
-                            <div class="card-header">
-                                <h3 class="card-title">Yeni Gider Kaydı</h3>
-                            </div>
-                            <div class="card-body">
-                                <form id="expenseForm">
-                                    <div class="form-group">
-                                        <label>Ödemenin Yapılacağı Hesap</label>
-                                        <select name="bankAccountId" id="expenseAccountSelect" required></select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Kategori</label>
-                                        <input name="category" maxlength="255" placeholder="Asansör Bakımı, Temizlik vb." required>
-                                    </div>
-                                    <div class="form-row">
-                                        <div class="form-group">
-                                            <label>Tutar (₺)</label>
-                                            <input name="amount" type="number" step="0.01" min="1" placeholder="500.00" required>
-                                        </div>
-                                        <div class="form-group">
-                                            <label>Tarih</label>
-                                            <input name="expenseDate" type="date" required>
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label>Açıklama</label>
-                                        <input name="description" maxlength="255" placeholder="Aylık periyodik servis faturası" required>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary btn-full">Gideri Düş</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tab 5: Kullanıcılar -->
-                <div id="tab-users" class="tab-pane hidden">
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <h3 class="card-title">Kullanıcılar</h3>
-                                <p class="card-subtitle">Yönetici yetkileri ve şifresini unutan kullanıcılar için yeni şifre</p>
-                            </div>
-                        </div>
-                        <div class="table-responsive">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Ad Soyad</th>
-                                        <th>E-Posta</th>
-                                        <th>Rol</th>
-                                        <th style="text-align: right;">İşlem</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="usersTableBody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ================= USER (RESIDENT) PANEL ================= -->
-            <section id="userPanel" class="hidden">
-                <div class="panel-grid">
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <h3 class="card-title">Ödeme Bildirim Geçmişim</h3>
-                                <p class="card-subtitle">Yöneticiye gönderdiğiniz aidat/ödeme bildirimlerinin güncel durumu</p>
-                            </div>
-                        </div>
-                        <div class="table-responsive">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Tarih</th>
-                                        <th>Açıklama</th>
-                                        <th>Tutar</th>
-                                        <th>Durum</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="myNotificationsTable"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <h3 class="card-title">Ödeme Bildirimi Yap</h3>
-                                <p class="card-subtitle">Aidat veya ek masraf ödemesini yönetime bildirin</p>
-                            </div>
-                        </div>
-                        <div class="card-body">
-                            <form id="paymentNotificationForm">
-                                <div class="form-group">
-                                    <label>Ödenen Tutar (₺)</label>
-                                    <input name="amount" type="number" step="0.01" min="0.01" placeholder="1250.00" required>
-                                </div>
-                                <div class="form-group">
-                                    <label>Açıklama / Dekont Bilgisi</label>
-                                    <textarea name="description" rows="3" maxlength="255" placeholder="Örn: 5 No'lu Daire Mart Ayı Aidatı, Garanti Bankası üzerinden havale yapıldı." required></textarea>
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-full">Bildirimi Gönder</button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Kullanıcı: Aidat ve Giderler (salt okunur) -->
-            <section id="userReadonlySection" class="hidden" style="margin-top: 28px;">
-                <div class="tab-navigation">
-                    <button class="tab-btn active" onclick="switchUserTab('user-tab-dues', this)">Aidat Çizelgesi</button>
-                    <button class="tab-btn" onclick="switchUserTab('user-tab-expenses', this)">Giderler</button>
-                </div>
-
-                <!-- Aidatlar -->
-                <div id="user-tab-dues" class="tab-pane">
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <h3 class="card-title">Aidat Çizelgesi</h3>
-                                <p class="card-subtitle">Yönetim tarafından belirlenen dönemlik aidat tutarları</p>
-                            </div>
-                        </div>
-                        <div class="table-responsive">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Daire No</th>
-                                        <th>Tutar</th>
-                                        <th>Son Ödeme Tarihi</th>
-                                        <th>Durum</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="userDuesTable"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Giderler -->
-                <div id="user-tab-expenses" class="tab-pane hidden">
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <h3 class="card-title">Apartman Giderleri</h3>
-                                <p class="card-subtitle">Yönetim tarafından kaydedilen ortak alan ve bakım giderleri</p>
-                            </div>
-                        </div>
-                        <div class="table-responsive">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Kategori</th>
-                                        <th>Açıklama</th>
-                                        <th>Tutar</th>
-                                        <th>Tarih</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="userExpensesTable"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                <div class="filters" id="viewFilters"></div>
+                <div id="viewList"></div>
             </section>
         </main>
     </div>
 
-    <!-- FORM DIALOG (başlık ve alanları app.js doldurur) -->
-    <dialog class="dialog" id="formDialog" aria-labelledby="dialogTitle">
+    <!-- Bütün formlar ve onay soruları bu pencerede açılır; içeriğini app.js doldurur -->
+    <dialog class="dialog" id="formDialog" aria-labelledby="dialogTitle" aria-describedby="dialogText">
         <form id="dialogForm">
-            <div>
-                <h3 class="card-title" id="dialogTitle"></h3>
-                <p class="card-subtitle" id="dialogText"></p>
-            </div>
-            <div class="dialog-fields" id="dialogFields"></div>
-            <p class="dialog-error" id="dialogError" role="alert"></p>
+            <h2 id="dialogTitle"></h2>
+            <p class="lead" id="dialogText"></p>
+            <div class="stack" id="dialogFields"></div>
+            <p class="form-error" id="dialogError" role="alert"></p>
             <div class="dialog-actions">
-                <button type="button" class="btn btn-secondary" id="dialogCancel">Vazgeç</button>
+                <button type="button" class="btn" id="dialogCancel">Vazgeç</button>
                 <button type="submit" class="btn btn-primary" id="dialogSubmit"></button>
             </div>
         </form>
     </dialog>
 
-    <!-- TOAST NOTIFICATION -->
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" role="status"></div>
 
     <script src="/app.js"></script>
 </body>

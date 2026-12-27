@@ -12,33 +12,46 @@ import com.example.ays.exception.ResourceNotFoundException;
 import com.example.ays.exception.UnauthorizedException;
 import com.example.ays.repository.AppUserRepository;
 import com.example.ays.repository.AuthTokenRepository;
+import com.example.ays.repository.PasswordResetTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.UUID;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final Duration LOGIN_PERIOD = Duration.ofMinutes(15);
+    private static final int MAX_FAILURES_PER_ACCOUNT = 5;
+    private static final int MAX_FAILURES_PER_IP = 30;
+
     private final AppUserRepository appUserRepository;
     private final AuthTokenRepository authTokenRepository;
+    private final PasswordResetTokenRepository resetTokenRepository;
     private final CurrentUserService currentUserService;
+    private final RateLimiter rateLimiter;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final String unknownUserHash = passwordEncoder.encode("kayitli-olmayan-kullanici");
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
-        if (appUserRepository.existsByEmail(request.getEmail())) {
+    public AuthResponse register(RegisterRequest request, String clientIp) {
+        rateLimiter.acquire("register:" + clientIp, 10, Duration.ofHours(1));
+        String email = normalize(request.getEmail());
+        if (appUserRepository.existsByEmail(email) || !appUserRepository.findByEmailIgnoreCase(email).isEmpty()) {
             throw new ConflictException("Bu e-posta adresi zaten kayıtlı.");
         }
 
         UserRole role = appUserRepository.count() == 0 ? UserRole.ADMIN : UserRole.USER;
         AppUser user = appUserRepository.save(AppUser.builder()
                 .fullName(request.getFullName())
-                .email(request.getEmail())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(role)
                 .build());
@@ -47,42 +60,72 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
-        AppUser user = appUserRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new UnauthorizedException("E-posta veya şifre hatalı."));
+    public AuthResponse login(LoginRequest request, String clientIp) {
+        String ipKey = "login-ip:" + clientIp;
+        String accountKey = "login:" + clientIp + ":" + normalize(request.getEmail());
+        rateLimiter.acquire(accountKey, MAX_FAILURES_PER_ACCOUNT, LOGIN_PERIOD);
+        rateLimiter.acquire(ipKey, MAX_FAILURES_PER_IP, LOGIN_PERIOD);
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        Optional<AppUser> user = findByEmail(request.getEmail());
+        // Kayıtlı olmayan adreste de özet hesaplanır; yanıt süresinden kimin kayıtlı olduğu anlaşılmaz
+        String passwordHash = user.map(AppUser::getPasswordHash).orElse(unknownUserHash);
+        if (!passwordEncoder.matches(request.getPassword(), passwordHash) || user.isEmpty()) {
             throw new UnauthorizedException("E-posta veya şifre hatalı.");
         }
 
-        return createToken(user);
+        rateLimiter.reset(accountKey);
+        rateLimiter.release(ipKey);
+        return createToken(user.get());
+    }
+
+    /**
+     * Türkçe sistemde veritabanı "I" ile "i" harfini eşleştirmez; bu yüzden adresler dilden bağımsız olarak
+     * küçük harfe çevrilip saklanır.
+     */
+    private static String normalize(String email) {
+        return email.toLowerCase(Locale.ROOT);
+    }
+
+    /** Eski kayıtlar küçük harfe çevrilmemiş olabilir; önce yazılan, sonra küçük harfli adres aranır. */
+    @Transactional(readOnly = true)
+    public Optional<AppUser> findByEmail(String email) {
+        return appUserRepository.findByEmail(email).or(() -> appUserRepository.findByEmail(normalize(email))).or(() -> {
+            List<AppUser> matches = appUserRepository.findByEmailIgnoreCase(email);
+            return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+        });
     }
 
     @Transactional
     public void logout(String authorization) {
-        authTokenRepository.deleteByToken(currentUserService.tokenOf(authorization));
+        authTokenRepository.deleteByToken(SecureTokens.hash(currentUserService.tokenOf(authorization)));
     }
 
     @Transactional
     public AuthResponse changePassword(Long userId, PasswordChangeRequest request) {
+        String attemptKey = "password:" + userId;
+        rateLimiter.acquire(attemptKey, MAX_FAILURES_PER_ACCOUNT, LOGIN_PERIOD);
         AppUser user = findForUpdate(userId);
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Mevcut şifre hatalı.");
         }
+        rateLimiter.reset(attemptKey);
         setPassword(user, request.getNewPassword());
         return createToken(user);
     }
 
     @Transactional
-    public void resetPassword(Long userId, String newPassword) {
-        setPassword(findForUpdate(userId), newPassword);
+    public AppUser resetPassword(Long userId, String newPassword) {
+        AppUser user = findForUpdate(userId);
+        setPassword(user, newPassword);
+        return user;
     }
 
-    /** Şifresi değişen kullanıcının bütün oturumları kapatılır. */
+    /** Şifresi değişen kullanıcının bütün oturumları kapatılır, bekleyen sıfırlama bağlantısı geçersiz olur. */
     private void setPassword(AppUser user, String newPassword) {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         appUserRepository.save(user);
         authTokenRepository.deleteByUserId(user.getId());
+        resetTokenRepository.deleteAllOfUser(user.getId());
     }
 
     private AppUser findForUpdate(Long userId) {
@@ -90,15 +133,17 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Kullanıcı bulunamadı: " + userId));
     }
 
-    private AuthResponse createToken(AppUser user) {
-        AuthToken token = authTokenRepository.save(AuthToken.builder()
-                .token(UUID.randomUUID().toString())
+    AuthResponse createToken(AppUser user) {
+        String token = SecureTokens.create();
+        authTokenRepository.deleteCreatedBefore(currentUserService.oldestValidSession());
+        authTokenRepository.save(AuthToken.builder()
+                .token(SecureTokens.hash(token))
                 .user(user)
                 .createdAt(LocalDateTime.now())
                 .build());
 
         return AuthResponse.builder()
-                .token(token.getToken())
+                .token(token)
                 .userId(user.getId())
                 .fullName(user.getFullName())
                 .email(user.getEmail())

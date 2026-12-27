@@ -29,6 +29,7 @@ public class AuthToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Anahtarın kendisi değil, SHA-256 özeti. */
     @Column(nullable = false, unique = true)
     private String token;
 

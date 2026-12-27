@@ -9,7 +9,7 @@ import lombok.Setter;
 @Setter
 public class PasswordResetRequest {
 
-    @Size(min = 6, max = 72)
+    @Size(min = 8, max = 72)
     @NotBlank
     private String newPassword;
 }

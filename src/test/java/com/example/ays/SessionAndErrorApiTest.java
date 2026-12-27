@@ -39,7 +39,9 @@ class SessionAndErrorApiTest extends ApiTestSupport {
 
     @Test
     void sessionExpires() {
-        AuthToken session = tokens.findByToken(resident).orElseThrow();
+        AuthToken session = tokens.findAll().stream()
+                .filter(token -> token.getUser().getEmail().equals("sakin@example.test")).findFirst().orElseThrow();
+        assertThat(session.getToken()).as("veritabanında anahtarın kendisi durmaz").isNotEqualTo(resident);
 
         session.setCreatedAt(LocalDateTime.now().minusDays(6));
         tokens.save(session);

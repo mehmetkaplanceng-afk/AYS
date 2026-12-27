@@ -28,11 +28,15 @@ public class CurrentUserService {
 
     @Transactional(readOnly = true)
     public AppUser fromAuthorization(String authorization) {
-        LocalDateTime oldestValid = LocalDateTime.now().minus(sessionMaxAge);
-        return authTokenRepository.findByToken(tokenOf(authorization))
+        LocalDateTime oldestValid = oldestValidSession();
+        return authTokenRepository.findByToken(SecureTokens.hash(tokenOf(authorization)))
                 .filter(token -> token.getCreatedAt().isAfter(oldestValid))
                 .orElseThrow(() -> new UnauthorizedException("Oturumunuz geçersiz veya süresi dolmuş. Lütfen tekrar giriş yapın."))
                 .getUser();
+    }
+
+    LocalDateTime oldestValidSession() {
+        return LocalDateTime.now().minus(sessionMaxAge);
     }
 
     public String tokenOf(String authorization) {

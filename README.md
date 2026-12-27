@@ -23,8 +23,11 @@
 ### Genel
 - 🔐 **Rol Tabanlı Kimlik Doğrulama** — Token tabanlı oturum yönetimi; ilk kayıt olan kullanıcı otomatik olarak **Yönetici (Admin)** olur, sonraki kayıtlar **Site Sakini (User)** rolünü alır. Oturum, çıkış yapınca veya 7 gün sonra sona erer.
 - 🔑 **Şifre Değiştirme** — Her kullanıcı kendi şifresini değiştirebilir; diğer cihazlardaki oturumları kapanır.
+- 📧 **Şifremi Unuttum** — E-postayla 30 dakika geçerli, tek kullanımlık şifre yenileme bağlantısı gönderilir.
+- 🤖 **Google reCAPTCHA** — Giriş, kayıt ve şifremi unuttum formlarında robot doğrulaması.
+- 🛡️ **Ek Güvenlik** — Deneme sınırı, JavaScript'in okuyamadığı oturum çerezi, veritabanında yalnızca özeti saklanan anahtarlar, güvenlik başlıkları (CSP vb.).
 - 💾 **Kalıcı Dosya Veritabanı** — H2 dosya modu ile sunucu yeniden başlatıldığında veriler silinmez; `data/aysdb.mv.db` dosyasında saklanır.
-- 📱 **Tek Sayfalık Uygulama** — Harici framework olmadan Vanilla JS ile yazılmış, localStorage & cookie tabanlı oturum yönetimi.
+- 📱 **Tek Sayfalık Uygulama** — Harici framework olmadan Vanilla JS ile yazılmış; telefonda menü alta iner, tablolar karta dönüşür.
 
 ### Yönetici (Admin) Paneli
 - 🏦 **Banka Hesabı & Kasa Yönetimi** — Apartman adına hesap ve kasa tanımlama, düzenleme, IBAN ve bakiye takibi.
@@ -66,9 +69,11 @@ AYS/
 │   └── main/
 │       ├── java/com/example/ays/
 │       │   ├── config/
+│       │   │   ├── SecurityHeadersFilter.java  # CSP ve diğer güvenlik başlıkları
+│       │   │   ├── SessionCookieFilter.java    # Oturum çerezi ve CSRF koruması
 │       │   │   └── SwaggerAuthFilter.java      # Swagger'ı admin'e kısıtlayan filtre
 │       │   ├── controller/
-│       │   │   ├── AuthController.java          # Kayıt, giriş, çıkış, şifre değiştirme
+│       │   │   ├── AuthController.java          # Kayıt, giriş, çıkış, şifre işlemleri
 │       │   │   ├── BankAccountController.java   # Banka hesabı işlemleri (Admin)
 │       │   │   ├── BankIntegrationController.java # Bakiye yükleme (Admin)
 │       │   │   ├── DuesController.java          # Aidat yönetimi
@@ -136,6 +141,19 @@ mvn spring-boot:run
 
 > **Veritabanı konsolu:** H2 Console veritabanına şifresiz erişim verdiği için kapalı gelir. Gerekirse `application.properties` içinde `spring.h2.console.enabled=true` yapıp uygulamayı yeniden başlatın, işiniz bitince tekrar kapatın. Adres: `http://localhost:8081/h2-console`, JDBC URL: `jdbc:h2:file:./data/aysdb`, Kullanıcı: `sa`, Şifre: *(boş)*
 
+### 4. E-posta ve reCAPTCHA'yı Açın
+
+Yönetici olarak giriş yapıp **Ayarlar** bölümünü açın (telefonda sağ üstteki hesap menüsünde). Girilen bilgiler önce denenir, çalışmıyorsa kaydedilmez. Bu adım yapılmadan da uygulama çalışır; yalnızca şifre yenileme e-postası gönderilmez ve formlarda robot doğrulaması çıkmaz.
+
+- **E-posta:** Gmail için 2 Adımlı Doğrulama açıkken bir [uygulama şifresi](https://myaccount.google.com/apppasswords) oluşturup yazın. Kaydederken kendi adresinize deneme e-postası gelir.
+- **reCAPTCHA:** [Google reCAPTCHA](https://www.google.com/recaptcha/admin) sayfasında **v2, "Ben robot değilim"** türünde anahtar oluşturun, alan adlarına `localhost` ekleyin. İki anahtarı yazıp çıkan kutuyu işaretleyin.
+
+Şifre ve gizli anahtar panelde bir daha gösterilmez, ancak `data/` klasöründeki veritabanında şifrelenmeden durur; bu klasörü kimseyle paylaşmayın.
+
+> reCAPTCHA yüzünden kimse giremezse `application.properties` içinde `ays.recaptcha.enabled=false` yapıp uygulamayı yeniden başlatın.
+>
+> İnternete açacaksanız uygulamayı mutlaka HTTPS arkasında çalıştırın. Ters vekil (nginx, Cloudflare Tunnel vb.) kullanıyorsanız `application.properties` dosyasına `server.forward-headers-strategy=native` ekleyin; aksi halde deneme sınırı bütün ziyaretçileri tek adres sayar.
+
 ---
 
 ## Rol Tabanlı Erişim
@@ -146,6 +164,7 @@ mvn spring-boot:run
 | Aidat tahakkuku, ödeme alma, silme | ✅ | ❌ |
 | Gider girişi ve silme | ✅ | ❌ |
 | Ödeme bildirimlerini onaylama/reddetme | ✅ | ❌ |
+| E-posta ve reCAPTCHA ayarları | ✅ | ❌ |
 | Rol değiştirme, kullanıcıya yeni şifre belirleme | ✅ | ❌ |
 | Swagger UI'a erişim | ✅ | ❌ |
 | Aidat çizelgesini görüntüleme | ✅ | ✅ |
@@ -156,7 +175,18 @@ mvn spring-boot:run
 
 > 🔑 Sisteme ilk kaydolan kullanıcı otomatik olarak **Yönetici** rolünü alır. Sonraki tüm kayıtlar **Site Sakini** rolüyle sisteme katılır; yönetici, **Kullanıcılar** sekmesinden başkalarına da yönetici yetkisi verebilir.
 >
-> Unutulan bir şifreyi yalnızca bir yönetici yenileyebilir. Tek yönetici kendi şifresini unutursa sisteme girilemeyeceği için en az iki yönetici tanımlamanız önerilir.
+> Şifresini unutan kullanıcı e-postayla yeni şifre belirler; e-posta ayarlanmadıysa bir yönetici yenileyebilir. E-posta ayarlanmadan tek yönetici şifresini unutursa sisteme girilemeyeceği için en az iki yönetici tanımlamanız önerilir.
+
+### Deneme Sınırları
+
+| İşlem | Sınır |
+|---|---|
+| Hatalı giriş | 15 dakikada hesap başına 5, bağlantı adresi (IP) başına 30 |
+| Mevcut şifreyi yanlış girme | 15 dakikada 5 |
+| Şifre yenileme e-postası | Saatte adres başına 3, IP başına 10 |
+| Kayıt | Saatte IP başına 10 |
+
+Sınır aşılınca `429` döner; sayaçlar uygulama yeniden başlayınca sıfırlanır. Yeni şifreler en az 8 karakter olmalıdır.
 
 ---
 
@@ -167,14 +197,22 @@ Swagger UI, oturum açmış yöneticiler için `http://localhost:8081/swagger-ui
 ### Temel Uç Noktalar
 
 ```
+GET    /api/auth/config                Giriş ekranı ayarları (reCAPTCHA site anahtarı)
 POST   /api/auth/register              Yeni kullanıcı kaydı
 POST   /api/auth/login                 Giriş (token döner)
 POST   /api/auth/logout                Çıkış (token geçersiz olur)
 POST   /api/auth/password              Kendi şifresini değiştir (yeni token döner)
+POST   /api/auth/forgot-password       Şifre yenileme e-postası iste
+POST   /api/auth/reset-password        E-postadaki anahtarla yeni şifre belirle
 
 GET    /api/users                      Kullanıcıları listele (Admin)
 POST   /api/users/{id}/role            Rol değiştir (Admin)
 POST   /api/users/{id}/password        Kullanıcıya yeni şifre belirle (Admin)
+
+GET    /api/settings                   E-posta ve reCAPTCHA ayarları, şifreler hariç (Admin)
+PUT    /api/settings/mail              Deneme e-postası gönder, çalışırsa kaydet (Admin)
+PUT    /api/settings/recaptcha         Anahtarları dene, çalışırsa kaydet (Admin)
+DELETE /api/settings/{mail|recaptcha}  Özelliği kapat, bilgileri sil (Admin)
 
 GET    /api/bank-accounts              Banka hesaplarını listele (Admin)
 POST   /api/bank-accounts              Yeni hesap ekle (Admin)
@@ -210,6 +248,8 @@ spring.datasource.password=
 spring.jpa.hibernate.ddl-auto=update
 server.port=8081
 ays.session.max-age=7d
+ays.password-reset.max-age=30m
+ays.recaptcha.enabled=true
 ```
 
 ### Testler

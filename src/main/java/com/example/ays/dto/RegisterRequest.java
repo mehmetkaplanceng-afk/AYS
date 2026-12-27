@@ -19,7 +19,9 @@ public class RegisterRequest {
     @Size(max = 255)
     private String email;
 
-    @Size(min = 6, max = 72)
+    @Size(min = 8, max = 72)
     @NotBlank
     private String password;
+
+    private String recaptchaToken;
 }

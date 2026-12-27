@@ -7,7 +7,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -46,20 +45,9 @@ public class SwaggerAuthFilter implements Filter {
 
     private boolean isAdmin(HttpServletRequest request) {
         try {
-            return currentUserService.isAdmin(currentUserService.fromAuthorization(authorizationOf(request)));
+            return currentUserService.isAdmin(currentUserService.fromAuthorization(request.getHeader(HttpHeaders.AUTHORIZATION)));
         } catch (UnauthorizedException e) {
             return false;
         }
-    }
-
-    private String authorizationOf(HttpServletRequest request) {
-        if (request.getCookies() != null) {
-            for (Cookie cookie : request.getCookies()) {
-                if ("ays_token".equals(cookie.getName())) {
-                    return "Bearer " + cookie.getValue();
-                }
-            }
-        }
-        return request.getHeader(HttpHeaders.AUTHORIZATION);
     }
 }
