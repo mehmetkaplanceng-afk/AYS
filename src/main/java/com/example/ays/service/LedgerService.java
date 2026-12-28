@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class LedgerService {
 
+    static final String REVERSAL_PREFIX = "İptal - ";
     private static final int MAX_DESCRIPTION_LENGTH = 255;
 
     private final BankAccountRepository bankAccountRepository;
@@ -56,6 +57,6 @@ public class LedgerService {
     public void reverse(BankTransaction transaction) {
         TransactionType opposite = transaction.getType() == TransactionType.INCOME ? TransactionType.EXPENSE : TransactionType.INCOME;
         recordTransaction(transaction.getBankAccount().getId(), opposite, transaction.getAmount(),
-                "İptal - " + transaction.getDescription());
+                REVERSAL_PREFIX + transaction.getDescription());
     }
 }

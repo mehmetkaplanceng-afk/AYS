@@ -1,5 +1,6 @@
 package com.example.ays.controller;
 
+import com.example.ays.dto.AccountTransactionResponse;
 import com.example.ays.dto.BankAccountCreateRequest;
 import com.example.ays.dto.BankAccountUpdateRequest;
 import com.example.ays.entity.AppUser;
@@ -51,6 +52,14 @@ public class BankAccountController {
         AppUser user = currentUserService.fromAuthorization(authorization);
         currentUserService.requireAdmin(user);
         return bankAccountService.findById(id, user);
+    }
+
+    @GetMapping("/{id}/transactions")
+    public List<AccountTransactionResponse> findTransactions(@RequestHeader("Authorization") String authorization,
+                                                             @PathVariable Long id) {
+        AppUser user = currentUserService.fromAuthorization(authorization);
+        currentUserService.requireAdmin(user);
+        return bankAccountService.findTransactions(id, user);
     }
 
     @PutMapping("/{id}")

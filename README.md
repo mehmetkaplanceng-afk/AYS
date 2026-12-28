@@ -27,11 +27,15 @@
 - 🤖 **Google reCAPTCHA** — Giriş, kayıt ve şifremi unuttum formlarında robot doğrulaması.
 - 🛡️ **Ek Güvenlik** — Deneme sınırı, JavaScript'in okuyamadığı oturum çerezi, veritabanında yalnızca özeti saklanan anahtarlar, güvenlik başlıkları (CSP vb.).
 - 💾 **Kalıcı Dosya Veritabanı** — H2 dosya modu ile sunucu yeniden başlatıldığında veriler silinmez; `data/aysdb.mv.db` dosyasında saklanır.
-- 📱 **Tek Sayfalık Uygulama** — Harici framework olmadan Vanilla JS ile yazılmış; telefonda menü alta iner, tablolar karta dönüşür.
+- 📱 **Tek Sayfalık Uygulama** — Harici framework olmadan Vanilla JS ile yazılmış; telefonda menü alta iner, tablolar listeye dönüşür.
+- 🌗 **Açık ve Koyu Tema** — Tema, satır sıklığı, menü genişliği ve hareket tercihi tarayıcıda hatırlanır.
+- ⌨️ **Hızlı Arama** — `Ctrl K` ile sayfa, kayıt ve işlem arama.
+- 🖨️ **Raporlar** — Gider, aidat, geciken aidat ve yıllık çizelge raporları; A4 yazdırma, yöneticiler için CSV indirme.
 
 ### Yönetici (Admin) Paneli
 - 🏦 **Banka Hesabı & Kasa Yönetimi** — Apartman adına hesap ve kasa tanımlama, düzenleme, IBAN ve bakiye takibi.
-- 📋 **Aidat Yönetimi** — Daire bazında aidat tahakkuku, hesap seçerek ödeme alma ve ödeme durumu takibi.
+- 📒 **Hesap Hareketleri** — Her hesabın giriş, çıkış ve iptal kayıtları; tarih ve tutara göre süzme.
+- 📋 **Aidat Yönetimi** — Daire bazında aidat tahakkuku, hesap seçerek ödeme alma; tablo, yıllık çizelge ve daire görünümü. Çizelgede aidatlar son ödeme tarihinin ayına göre yerleştirilir.
 - 💸 **Gider Yönetimi** — Kategori bazlı gider girişi, seçili hesaptan otomatik bakiye düşümü.
 - ✅ **Ödeme Bildirimi Onay Sistemi** — Onaylarken paranın girdiği hesap ve ödemeyle kapanan aidatlar seçilir; hesap bakiyesi ve aidat durumu birlikte güncellenir.
 - ↩️ **Yanlış Kaydı Geri Alma** — Silinen giderin tutarı hesaba geri eklenir, silinen ödenmiş aidatın tutarı hesaptan geri düşülür.
@@ -89,8 +93,13 @@ AYS/
 │       └── resources/
 │           ├── static/
 │           │   ├── index.html                   # Tek sayfalık uygulama
-│           │   ├── styles.css                   # Kurumsal arayüz stilleri
-│           │   └── app.js                       # SPA mantığı
+│           │   ├── assets/                      # Site simgesi
+│           │   ├── css/                         # Renk ve ölçü değişkenleri, yerleşim, bileşenler, baskı
+│           │   └── js/
+│           │       ├── app.js, router.js        # Kabuk, menü ve sayfa geçişleri
+│           │       ├── core/                    # API, veri deposu, biçimlendirme, güvenli HTML
+│           │       ├── ui/                      # Simge, tablo, form, pencere ve komut paleti
+│           │       └── views/                   # Sayfalar
 │           └── application.properties           # Uygulama yapılandırması
 ├── data/                                        # H2 kalıcı veritabanı dosyaları (Git'e dahil değil)
 ├── baslat.cmd                                   # Windows'ta uygulamayı başlatır
@@ -143,7 +152,7 @@ mvn spring-boot:run
 
 ### 4. E-posta ve reCAPTCHA'yı Açın
 
-Yönetici olarak giriş yapıp **Ayarlar** bölümünü açın (telefonda sağ üstteki hesap menüsünde). Girilen bilgiler önce denenir, çalışmıyorsa kaydedilmez. Bu adım yapılmadan da uygulama çalışır; yalnızca şifre yenileme e-postası gönderilmez ve formlarda robot doğrulaması çıkmaz.
+Yönetici olarak giriş yapıp **Ayarlar** bölümünü açın (telefonda alttaki **Menü** içinde). Girilen bilgiler önce denenir, çalışmıyorsa kaydedilmez. Bu adım yapılmadan da uygulama çalışır; yalnızca şifre yenileme e-postası gönderilmez ve formlarda robot doğrulaması çıkmaz.
 
 - **E-posta:** Gmail için 2 Adımlı Doğrulama açıkken bir [uygulama şifresi](https://myaccount.google.com/apppasswords) oluşturup yazın. Kaydederken kendi adresinize deneme e-postası gelir.
 - **reCAPTCHA:** [Google reCAPTCHA](https://www.google.com/recaptcha/admin) sayfasında **v2, "Ben robot değilim"** türünde anahtar oluşturun, alan adlarına `localhost` ekleyin. İki anahtarı yazıp çıkan kutuyu işaretleyin.
@@ -217,6 +226,7 @@ DELETE /api/settings/{mail|recaptcha}  Özelliği kapat, bilgileri sil (Admin)
 GET    /api/bank-accounts              Banka hesaplarını listele (Admin)
 POST   /api/bank-accounts              Yeni hesap ekle (Admin)
 PUT    /api/bank-accounts/{id}         Hesap adını ve IBAN'ı düzenle (Admin)
+GET    /api/bank-accounts/{id}/transactions  Hesap hareketleri (Admin)
 DELETE /api/bank-accounts/{id}         Hareket görmemiş hesabı sil (Admin)
 POST   /api/bank-integrations/top-up   Hesaba para yükle (Admin)
 

@@ -1,5 +1,6 @@
 package com.example.ays.service;
 
+import com.example.ays.dto.AccountTransactionResponse;
 import com.example.ays.dto.BankAccountCreateRequest;
 import com.example.ays.dto.BankAccountUpdateRequest;
 import com.example.ays.entity.AppUser;
@@ -70,6 +71,15 @@ public class BankAccountService {
         return currentUserService.isAdmin(user)
                 ? bankAccountRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id))
                 : bankAccountRepository.findByIdAndOwnerId(id, user.getId()).orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AccountTransactionResponse> findTransactions(Long id, AppUser user) {
+        findById(id, user);
+        return bankTransactionRepository.findAllByBankAccountIdOrderByTransactionDateDescIdDesc(id).stream()
+                .map(t -> new AccountTransactionResponse(t.getId(), t.getType(), t.getAmount(), t.getDescription(),
+                        t.getTransactionDate(), t.getDescription().startsWith(LedgerService.REVERSAL_PREFIX)))
+                .toList();
     }
 
     private BankAccount findForUpdate(Long id) {

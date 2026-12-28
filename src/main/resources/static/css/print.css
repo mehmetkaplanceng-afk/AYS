@@ -1,0 +1,27 @@
+@page { size: A4; margin: 14mm 13mm 16mm; @bottom-right { content: "Sayfa " counter(page) " / " counter(pages); font: 9pt "Segoe UI", sans-serif; color: #50625c; } }
+@page wide { size: A4 landscape; }
+html, body { background: #fff !important; color: #192824; }
+.sidebar, .topbar, .bottom, .page-head, .no-print, .banner, .toast, .skip, dialog { display: none !important; }
+.app { display: block; min-height: 0; }
+.content, .view { padding: 0; margin: 0; max-width: none; }
+.paper { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.paper-wide { page: wide; font-size: 8pt; }
+.paper header { flex-direction: row !important; padding-bottom: 10px; }
+.paper header dl div { justify-content: flex-end !important; }
+.paper h2 { margin: 14px 0 10px; }
+.paper table:not(.matrix) :is(th, td) { padding: 4.5px 8px; }
+.paper footer { margin-top: 12px; }
+.paper .matrix thead .now { box-shadow: none; color: inherit; }
+.paper .matrix :is(thead th, tfoot :is(th, td)) { height: 26px; }
+.paper .m-total span { font-size: 7pt; }
+.paper .legend { font-size: 8pt; margin-bottom: 6px; }
+.paper thead { display: table-header-group; }
+.paper tr, .paper-totals { break-inside: avoid; }
+.paper .matrix-wrap { overflow: visible; border: 0; margin: 0; }
+.paper .matrix { font-size: 7.5pt; }
+.paper .matrix :is(th, td) { position: static !important; }
+.paper .matrix th:first-child { min-width: 0; padding: 0 4px; }
+.paper .m-cell { min-width: 0; height: auto; padding: 1px; }
+.paper .m-cell > * { min-height: 25px; padding: 2px 0; }
+.paper .m-cell .icon { width: 11px; height: 11px; }
+.paper .matrix tfoot { display: table-row-group; }
