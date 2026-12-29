@@ -24,6 +24,14 @@ public class UserService {
         return appUserRepository.findAllByOrderByFullName();
     }
 
+    @Transactional
+    public AppUser assignApartment(Long id, String apartmentNo) {
+        AppUser user = appUserRepository.findWithLockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Kullanıcı bulunamadı: " + id));
+        user.setApartmentNo(apartmentNo == null || apartmentNo.isBlank() ? null : apartmentNo.trim());
+        return appUserRepository.save(user);
+    }
+
     /** Rolü değişen kullanıcının oturumları kapatılır; yeni yetkisi tekrar giriş yapınca geçerli olur. */
     @Transactional
     public AppUser changeRole(Long id, UserRole role) {

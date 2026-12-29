@@ -39,12 +39,12 @@
 - 💸 **Gider Yönetimi** — Kategori bazlı gider girişi, seçili hesaptan otomatik bakiye düşümü.
 - ✅ **Ödeme Bildirimi Onay Sistemi** — Onaylarken paranın girdiği hesap ve ödemeyle kapanan aidatlar seçilir; hesap bakiyesi ve aidat durumu birlikte güncellenir.
 - ↩️ **Yanlış Kaydı Geri Alma** — Silinen giderin tutarı hesaba geri eklenir, silinen ödenmiş aidatın tutarı hesaptan geri düşülür.
-- 👥 **Kullanıcı Yönetimi** — Başka kullanıcılara yönetici yetkisi verme ve şifresini unutanlara yeni şifre belirleme.
+- 👥 **Kullanıcı Yönetimi** — Başka kullanıcılara yönetici yetkisi verme, kişileri dairelerine bağlama ve şifresini unutanlara yeni şifre belirleme. Yöneticinin oturduğu daire listelerde işaretli görünür.
 - 🔒 **Swagger UI Koruması** — API dokümantasyonuna sadece oturum açmış admin kullanıcıları erişebilir (çerez tabanlı token doğrulama).
 
 ### Kullanıcı (Site Sakini) Paneli
 - 📢 **Ödeme Bildirimi Gönderme** — Tutar ve açıklama girerek yönetime ödeme bildirimi iletme.
-- 📊 **Aidat Çizelgesini Görüntüleme** — Yönetim tarafından girilen tüm aidat kayıtlarını ve durumlarını izleme.
+- 📊 **Kendi Aidatlarını Görüntüleme** — Yalnızca yöneticinin atadığı dairenin aidatları görünür; diğer dairelerin kayıtları sunucudan hiç gönderilmez.
 - 📉 **Giderleri Görüntüleme** — Apartman ortak giderlerini salt okunur olarak izleme.
 - 📬 **Bildirim Geçmişi** — Gönderilen bildirimlerin onay durumunu (Bekliyor / Onaylandı / Reddedildi) takip etme.
 
@@ -176,13 +176,14 @@ Yönetici olarak giriş yapıp **Ayarlar** bölümünü açın (telefonda alttak
 | E-posta ve reCAPTCHA ayarları | ✅ | ❌ |
 | Rol değiştirme, kullanıcıya yeni şifre belirleme | ✅ | ❌ |
 | Swagger UI'a erişim | ✅ | ❌ |
-| Aidat çizelgesini görüntüleme | ✅ | ✅ |
+| Bütün dairelerin aidatlarını görüntüleme | ✅ | ❌ |
+| Kendi dairesinin aidatlarını görüntüleme | ✅ | ✅ |
 | Giderleri görüntüleme | ✅ | ✅ |
 | Ödeme bildirimi gönderme | ❌ | ✅ |
 | Kendi bildirim geçmişini görüntüleme | — | ✅ |
 | Kendi şifresini değiştirme | ✅ | ✅ |
 
-> 🔑 Sisteme ilk kaydolan kullanıcı otomatik olarak **Yönetici** rolünü alır. Sonraki tüm kayıtlar **Site Sakini** rolüyle sisteme katılır; yönetici, **Kullanıcılar** sekmesinden başkalarına da yönetici yetkisi verebilir.
+> 🔑 Sisteme ilk kaydolan kullanıcı otomatik olarak **Yönetici** rolünü alır. Sonraki tüm kayıtlar **Site Sakini** rolüyle sisteme katılır; yönetici, **Kişiler** sayfasından onları dairelerine bağlar ve isterse yönetici yetkisi verir. Daireye bağlanmamış sakin hiçbir aidat göremez.
 >
 > Şifresini unutan kullanıcı e-postayla yeni şifre belirler; e-posta ayarlanmadıysa bir yönetici yenileyebilir. E-posta ayarlanmadan tek yönetici şifresini unutursa sisteme girilemeyeceği için en az iki yönetici tanımlamanız önerilir.
 
@@ -215,6 +216,8 @@ POST   /api/auth/forgot-password       Şifre yenileme e-postası iste
 POST   /api/auth/reset-password        E-postadaki anahtarla yeni şifre belirle
 
 GET    /api/users                      Kullanıcıları listele (Admin)
+GET    /api/users/me                   Kendi bilgileri ve dairesi (Giriş yapan herkes)
+POST   /api/users/{id}/apartment       Kişiyi bir daireye bağla (Admin)
 POST   /api/users/{id}/role            Rol değiştir (Admin)
 POST   /api/users/{id}/password        Kullanıcıya yeni şifre belirle (Admin)
 
@@ -230,7 +233,7 @@ GET    /api/bank-accounts/{id}/transactions  Hesap hareketleri (Admin)
 DELETE /api/bank-accounts/{id}         Hareket görmemiş hesabı sil (Admin)
 POST   /api/bank-integrations/top-up   Hesaba para yükle (Admin)
 
-GET    /api/dues                       Aidatları listele (Giriş yapan herkes)
+GET    /api/dues                       Aidatları listele (sakin yalnızca kendi dairesininkileri görür)
 POST   /api/dues                       Aidat oluştur (Admin)
 POST   /api/dues/{id}/pay              Aidatı seçilen hesaba tahsil et (Admin)
 DELETE /api/dues/{id}                  Aidatı sil, ödenmişse tutarı hesaptan düş (Admin)

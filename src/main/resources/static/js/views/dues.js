@@ -1,5 +1,5 @@
 import { html, setHtml, $, debounce } from '../core/html.js';
-import { apartments, dueState, find, groupState, isAdmin, isFresh, isOverdue, isPaid, lateDays, mutate, store } from '../core/store.js';
+import { apartments, dueState, find, groupState, homeKind, isAdmin, isFresh, isOverdue, isPaid, lateDays, mutate, myUnit, peopleOf, store } from '../core/store.js';
 import { byText, date, daysBetween, fold, money, monthName, monthOf, shortMoney, sum, thisMonth, today } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { empty, windowArt } from '../ui/art.js';
@@ -29,20 +29,30 @@ const inPeriod = due => (!filters.month || due.dueDate.startsWith(filters.month)
     && (!filters.from || due.dueDate >= filters.from) && (!filters.to || due.dueDate <= filters.to)
     && fold(due.apartmentNo).includes(fold(filters.q));
 
+const HOME = { own: ['Siz', 'Sizin daireniz'], admin: ['Yönetici', 'Yönetici dairesi'] };
+/** Yöneticinin dairesini diğerlerinden ayıran etiket. */
+const homeTag = unit => {
+    const kind = homeKind(unit);
+    return kind && html`<em class="home-tag" title="${HOME[kind][1]}">${icon('home')}${HOME[kind][0]}</em>`;
+};
+const homeLabel = unit => homeKind(unit) ? `, ${HOME[homeKind(unit)][1].toLocaleLowerCase('tr-TR')}` : '';
+
 export const duesView = {
-    lists: ['dues'],
+    lists: ['dues', 'users'],
+    residentLists: ['dues', 'me'],
     mount(root, sub) {
-        const mode = ['cizelge', 'daireler'].includes(sub) ? sub : 'tablo';
+        const tabs = [['tablo', 'Tablo', 'table'], ['cizelge', 'Yıllık çizelge', 'calendar'], ...(isAdmin() ? [['daireler', 'Daireler', 'grid']] : [])];
+        const mode = tabs.some(([id]) => id === sub) ? sub : 'tablo';
         setHtml(root, html`
             ${pageHead({
-                title: isAdmin() ? 'Aidatlar' : 'Aidat çizelgesi',
-                text: isAdmin() ? '' : 'Apartmandaki bütün dairelerin kayıtlarıdır; kişisel borcunuzu göstermez.',
+                title: isAdmin() ? 'Aidatlar' : 'Aidatlarım',
+                text: isAdmin() ? '' : 'Yalnızca kendi dairenizin kayıtlarını görürsünüz.',
                 actions: html`
                     <a class="btn" href="#raporlar/${mode === 'cizelge' ? 'cizelge' : 'aidat'}">${icon('print')}<span>Yazdır</span></a>
                     ${isAdmin() && html`<button type="button" class="btn btn-primary" data-new>${icon('plus')}<span>Aidat ekle</span></button>`}`
             })}
             <div class="tabs" role="group" aria-label="Görünüm">
-                ${[['tablo', 'Tablo', 'table'], ['cizelge', 'Yıllık çizelge', 'calendar'], ['daireler', 'Daireler', 'grid']].map(([id, label, name]) => html`
+                ${tabs.map(([id, label, name]) => html`
                     <a href="#aidatlar/${id}" ${mode === id ? 'aria-current=page' : ''}>${icon(name)}${label}</a>`)}
             </div>
             <div data-mode></div>`);
@@ -51,7 +61,12 @@ export const duesView = {
     }
 };
 
-const noDues = () => empty({
+/** Dairesi atanmamış sakine, boş listenin nedenini söyler. */
+const noUnit = () => empty({
+    title: 'Daireniz henüz tanımlanmadı',
+    text: 'Aidatlarınızı görebilmeniz için yönetimin hesabınızı dairenize bağlaması gerekiyor.'
+});
+const noDues = () => !isAdmin() && myUnit() === '' ? noUnit() : empty({
     title: 'Henüz aidat yok',
     text: isAdmin() ? 'Dairenin tutarını ve son ödeme tarihini girerek ilk aidatı ekleyin.' : 'Yönetim aidat eklediğinde burada görünür.',
     action: isAdmin() && html`<button type="button" class="btn btn-primary" data-create>Aidat ekle</button>`
@@ -64,7 +79,7 @@ const bindCreate = box => box.addEventListener('click', event => {
 function mountTable(box) {
     setHtml(box, html`
         <div class="toolbar">
-            <label class="search">${icon('search')}<input type="search" placeholder="Daire ara" aria-label="Daire ara" value="${filters.q}"></label>
+            ${isAdmin() && html`<label class="search">${icon('search')}<input type="search" placeholder="Daire ara" aria-label="Daire ara" value="${filters.q}"></label>`}
             <div data-picker></div>
             <details class="popout"><summary class="btn">${icon('calendar')}<span>Tarih aralığı</span></summary><div class="popout-box">
                 <div class="field"><label for="due-from">Başlangıç</label><input type="date" id="due-from" name="from" value="${filters.from}"></div>
@@ -78,14 +93,14 @@ function mountTable(box) {
     const table = new Table($('[data-table]', box), {
         id: 'dues', unit: 'aidat', sort: { key: 'date', desc: true },
         columns: [
-            { key: 'unit', label: 'Daire', cell: d => html`<strong>${d.apartmentNo}</strong>`, sort: d => d.apartmentNo, main: true },
+            { key: 'unit', label: 'Daire', cell: d => html`<strong>${d.apartmentNo}</strong>${homeTag(d.apartmentNo)}`, sort: d => d.apartmentNo, main: true },
             { key: 'date', label: 'Son ödeme', cell: d => date(d.dueDate), sort: d => d.dueDate },
             { key: 'status', label: 'Durum', cell: d => stateBadge(dueState(d)), sort: d => STATES[dueState(d)][0] },
             { key: 'late', label: 'Gecikme', cell: d => isOverdue(d) ? `${lateDays(d)} gün` : '', sort: d => isOverdue(d) ? lateDays(d) : 0, optional: true },
             { key: 'amount', label: 'Tutar', cell: d => money(d.kurus), sort: d => d.kurus, align: 'end', foot: rows => money(sum(rows)) }
         ],
         onRow: (due, rows) => openDue(due, rows), rowLabel: d => `${d.apartmentNo} aidatını aç`,
-        rowClass: d => isFresh('dues', d.id) ? 'fresh' : '',
+        rowClass: d => `${isFresh('dues', d.id) ? 'fresh' : ''} ${homeKind(d.apartmentNo) ? 'is-home' : ''}`,
         action: isAdmin() ? { label: 'Ödeme al', when: d => !isPaid(d), run: collect } : null
     });
 
@@ -109,7 +124,7 @@ function mountTable(box) {
         update(true);
     };
     const search = $('[type=search]', box);
-    search.addEventListener('input', debounce(() => set({ q: search.value })));
+    search?.addEventListener('input', debounce(() => set({ q: search.value })));
     bindMonthPicker(box, month => {
         clearRange();
         set({ month, from: '', to: '' });
@@ -125,10 +140,10 @@ function mountTable(box) {
             $(`[data-status="${filters.status}"]`, box).focus();
         }
         if (event.target.closest('[data-clear]')) {
-            search.value = '';
+            if (search) search.value = '';
             clearRange();
             set({ q: '', status: 'all', month: '', from: '', to: '' });
-            search.focus();
+            search?.focus();
         }
         const options = event.target.closest('[data-options]');
         if (options) table.openOptions(options);
@@ -149,13 +164,13 @@ export function matrixTable(list, { interactive = true } = {}) {
         const content = html`${icon(STATES[state][2])}<span>${shortMoney(sum(dues))}</span>${dues.length > 1 && html`<small>${dues.length} kayıt</small>`}`;
         return html`<td class="m-cell">${interactive
             ? html`<button type="button" class="m-${state} ${dues.some(d => isFresh('dues', d.id)) ? 'fresh' : ''}" data-unit="${row.key}" data-cell="${month}"
-                aria-label="${row.name}, ${monthName(month)}: ${STATES[state][0]}, ${money(sum(dues))}">${content}</button>`
+                aria-label="${row.name}${homeLabel(row.name)}, ${monthName(month)}: ${STATES[state][0]}, ${money(sum(dues))}">${content}</button>`
             : html`<span class="m-${state}">${content}</span>`}</td>`;
     };
     return html`
         <div class="matrix-wrap" ${interactive ? 'tabindex=0' : ''} role="region" aria-label="${year} aidat çizelgesi">
         <table class="matrix"><thead><tr><th scope="col">Daire</th>${columns.map(m => html`<th scope="col" class="${m === thisMonth() ? 'now' : ''}">${monthName(m, 'short')}</th>`)}<th scope="col" class="end">Ödenen / toplam</th></tr></thead>
-        <tbody>${rows.map(row => html`<tr><th scope="row">${row.name}</th>${columns.map(m => cell(row.dues.filter(d => d.dueDate.startsWith(m)), row, m))}
+        <tbody>${rows.map(row => html`<tr class="${interactive && homeKind(row.name) ? 'is-home' : ''}"><th scope="row">${row.name}${interactive && homeTag(row.name)}</th>${columns.map(m => cell(row.dues.filter(d => d.dueDate.startsWith(m)), row, m))}
             <td class="end m-total"><strong>${shortMoney(sum(row.dues.filter(isPaid)))}</strong><span>${shortMoney(sum(row.dues))}</span></td></tr>`)}</tbody>
         <tfoot><tr><th scope="row">Ödenen / toplam</th>${columns.map(m => {
             const dues = list.filter(d => d.dueDate.startsWith(m));
@@ -210,9 +225,9 @@ export function unitGrid(list, month) {
     return apartments(list).map((unit, i) => {
         const dues = inMonth.filter(d => fold(d.apartmentNo) === unit.key);
         const state = groupState(dues);
-        return html`<button type="button" class="win w-${state} ${dues.some(d => isFresh('dues', d.id)) ? 'fresh' : ''}" style="--i:${Math.min(i, 24)}"
-            data-unit="${unit.key}" data-cell="${month}" aria-label="${unit.name}, ${monthName(month)}: ${STATES[state][0]}">
-            ${windowArt(state)}<span>${unit.name}</span></button>`;
+        return html`<button type="button" class="win w-${state} ${homeKind(unit.name) ? 'win-home' : ''} ${dues.some(d => isFresh('dues', d.id)) ? 'fresh' : ''}" style="--i:${Math.min(i, 24)}"
+            data-unit="${unit.key}" data-cell="${month}" aria-label="${unit.name}${homeLabel(unit.name)}, ${monthName(month)}: ${STATES[state][0]}">
+            ${windowArt(state)}<span>${unit.name}</span>${homeTag(unit.name)}</button>`;
     });
 }
 
@@ -290,11 +305,13 @@ export function openDue(shown, rows = []) {
     const others = store.lists.dues.filter(d => d.id !== due.id && fold(d.apartmentNo) === fold(due.apartmentNo))
         .sort((a, b) => byText(b.dueDate, a.dueDate));
     const left = daysBetween(today(), due.dueDate);
+    const people = peopleOf(due.apartmentNo);
     const panel = openPanel({
         title: due.apartmentNo, eyebrow: `${monthName(monthOf(due.dueDate))} aidatı`, prev: step(-1), next: step(1),
         body: html`
             <div class="figure"><strong>${money(due.kurus)}</strong>${stateBadge(dueState(due))}</div>
             <dl class="facts">
+                ${people.length > 0 && html`<div><dt>Kayıtlı kişiler</dt><dd>${people.map(u => u.role === 'ADMIN' ? `${u.fullName} (yönetici)` : u.fullName).join(', ')}</dd></div>`}
                 <div><dt>Son ödeme tarihi</dt><dd>${date(due.dueDate, 'long')}</dd></div>
                 ${!isPaid(due) && html`<div><dt>${left < 0 ? 'Gecikme' : 'Kalan süre'}</dt><dd>${left < 0 ? `${-left} gün` : left === 0 ? 'Bugün son gün' : `${left} gün`}</dd></div>`}
             </dl>

@@ -3,7 +3,7 @@ import { toKurus, today, fold, byText, daysBetween } from './format.js';
 
 const ENDPOINTS = {
     notifications: '/api/notifications', dues: '/api/dues', expenses: '/api/expenses',
-    accounts: '/api/bank-accounts', users: '/api/users', settings: '/api/settings'
+    accounts: '/api/bank-accounts', users: '/api/users', me: '/api/users/me', settings: '/api/settings'
 };
 const FRESH_MS = 20_000;
 
@@ -99,6 +99,19 @@ export function apartments(dues = []) {
         groups.get(key).dues.push(due);
     }
     return [...groups.values()].sort((a, b) => byText(a.name, b.name));
+}
+
+// ---------- Kişilerin daireleri ----------
+/** Sakinin yöneticinin atadığı dairesi; atanmadıysa boş metin, henüz yüklenmediyse undefined. */
+export const myUnit = () => store.lists.me ? store.lists.me.apartmentNo || '' : undefined;
+
+/** Bir dairede kayıtlı kişiler. Kişi listesini yalnızca yönetici yükleyebilir. */
+export const peopleOf = unit => (store.lists.users || []).filter(u => u.apartmentNo && fold(u.apartmentNo) === fold(unit));
+
+/** Yöneticinin oturduğu daire: 'own' oturumdaki yönetici, 'admin' başka bir yönetici, diğerleri boş. */
+export function homeKind(unit) {
+    const admins = peopleOf(unit).filter(u => u.role === 'ADMIN');
+    return admins.some(u => u.id === store.user.userId) ? 'own' : admins.length ? 'admin' : '';
 }
 
 // ---------- Kişisel tercihler ----------

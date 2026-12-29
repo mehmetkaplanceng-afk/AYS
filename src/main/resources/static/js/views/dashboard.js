@@ -1,8 +1,8 @@
 import { html, setHtml, $ } from '../core/html.js';
-import { dueState, find, isAdmin, isOverdue, isPaid, isPending, lateDays, store } from '../core/store.js';
-import { byText, date, daysBetween, money, monthName, shiftMonth, sum, sumByCurrency, thisMonth, today } from '../core/format.js';
+import { dueState, find, groupState, isAdmin, isOverdue, isPaid, isPending, lateDays, myUnit, store } from '../core/store.js';
+import { byText, date, daysBetween, fold, money, monthName, shiftMonth, sum, sumByCurrency, thisMonth, today } from '../core/format.js';
 import { icon } from '../ui/icons.js';
-import { scene } from '../ui/art.js';
+import { scene, windowArt } from '../ui/art.js';
 import { bindMonthPicker, categoryBars, groupByCategory, monthColumns, monthlyTotals, monthPicker, notReady, noticeBadge, pageHead, shareBar, STATES } from '../ui/parts.js';
 import { accountIcon, balanceText, openAccount } from './accounts.js';
 import { collect, createDues, openDue, openGroup, setDuesFilter, showOverdue, unitGrid } from './dues.js';
@@ -14,8 +14,8 @@ import { go } from '../router.js';
 let month = thisMonth();
 
 export const dashboardView = {
-    lists: ['notifications', 'dues', 'expenses', 'accounts'],
-    residentLists: ['notifications', 'dues', 'expenses'],
+    lists: ['notifications', 'dues', 'expenses', 'accounts', 'users'],
+    residentLists: ['notifications', 'dues', 'expenses', 'me'],
     mount(root) {
         let lit = false;
         const update = () => {
@@ -71,7 +71,7 @@ function facadeStrip(lit) {
         <p class="strip-title"><strong>${monthName(month)}</strong><span>${inMonth.length ? `${inMonth.length} aidattan ${paid} tanesi ödendi` : dues.length ? 'Bu ay için aidat yok' : 'Henüz aidat eklenmedi'}</span></p>
         ${dues.length > 0
             ? html`<div class="strip-windows ${lit ? '' : 'lighting'}">${unitGrid(dues, month)}</div>`
-            : isAdmin() ? html`<button type="button" class="btn btn-on-deep" data-do="dues">İlk aidatı ekle</button>` : scene('building')}
+            : html`<button type="button" class="btn btn-on-deep" data-do="dues">İlk aidatı ekle</button>`}
     </div>`;
 }
 
@@ -165,21 +165,45 @@ function todo(pending, unpaid) {
 }
 
 // ================= Site sakini =================
+/** Sakinin kendi dairesi: seçili yılın her ayı için bir pencere. */
+function ownYear(lit) {
+    const { dues } = store.lists;
+    const unit = myUnit();
+    if (!dues || unit === undefined) return html`<div class="strip">${notReady(store.lists.me === null ? null : dues, 3) || notReady(undefined, 3)}</div>`;
+    const year = month.slice(0, 4);
+    const inYear = dues.filter(d => d.dueDate.startsWith(year));
+    return html`<div class="strip">
+        <p class="strip-title"><strong>${unit ? `${unit}, ${year}` : year}</strong><span>${inYear.length ? `${inYear.length} aidattan ${inYear.filter(isPaid).length} tanesi ödendi` : unit ? 'Bu yıl için aidat yok' : ''}</span></p>
+        ${unit ? html`<div class="strip-windows ${lit ? '' : 'lighting'}">${Array.from({ length: 12 }, (_, i) => {
+            const key = `${year}-${String(i + 1).padStart(2, '0')}`;
+            const state = groupState(inYear.filter(d => d.dueDate.startsWith(key)));
+            const content = html`${windowArt(state)}<span>${monthName(key, 'short')}</span>`;
+            return state === 'none'
+                ? html`<div class="win w-none" role="img" aria-label="${monthName(key)}: ${STATES.none[0]}">${content}</div>`
+                : html`<button type="button" class="win w-${state}" style="--i:${i}" data-unit="${fold(unit)}" data-cell="${key}" aria-label="${monthName(key)}: ${STATES[state][0]}">${content}</button>`;
+        })}</div>` : html`<p class="slab-text">Daireniz henüz tanımlanmadı. Aidatlarınızı görebilmeniz için yönetimin hesabınızı dairenize bağlaması gerekiyor.</p>`}
+    </div>`;
+}
+
 function residentPage(lit) {
+    const { dues } = store.lists;
+    const unpaid = dues?.filter(d => !isPaid(d)) || [];
+    const late = unpaid.filter(isOverdue);
     const { notifications } = store.lists;
     const wait = notReady(notifications, 3);
     const pending = notifications?.filter(isPending) || [];
     return html`
         ${pageHead({ title: 'Genel bakış', actions: monthPicker(month) })}
-        <section class="slab" aria-label="Ödeme bildirimi">
+        <section class="slab" aria-label="Dairem">
             <div class="slab-main">
-                <p class="slab-label">Ödeme bildirimi</p>
-                <p class="slab-lead">${pending.length ? `${pending.length} bildiriminiz yönetim onayı bekliyor.` : 'Aidatınızı yatırdıysanız yönetime bildirin.'}</p>
+                <p class="slab-label">${myUnit() ? `${myUnit()}, ödenmemiş aidat` : 'Ödeme bildirimi'}</p>
+                ${dues && myUnit() && html`<p class="slab-total">${money(sum(unpaid))}</p>
+                    <p class="slab-other">${late.length ? `${late.length} aidat gecikti, toplam ${money(sum(late))}` : unpaid.length ? 'Gecikmiş aidatınız yok.' : 'Ödenmemiş aidatınız yok.'}</p>`}
+                <p class="slab-text">${pending.length ? `${pending.length} bildiriminiz yönetim onayı bekliyor.` : 'Aidatınızı yatırdıysanız yönetime bildirin.'}</p>
                 <button type="button" class="btn btn-accent" data-do="report">Ödeme bildir</button>
             </div>
-            ${facadeStrip(lit)}
+            ${ownYear(lit)}
         </section>
-        <p class="note">Pencereler bütün apartmanı gösterir. Kişisel borcunuz için yönetime danışın; hesabınız henüz bir daireye bağlı değil.</p>
         ${section('Son bildirimlerim', wait || (notifications.length ? html`<ul class="rows">${notifications.slice(0, 5).map(n => html`
             <li><button type="button" data-notice="${n.id}"><span><strong>${n.description}</strong><small>${date(n.notificationDate, 'time')}</small></span>${noticeBadge(n.status)}<b>${money(n.kurus)}</b></button></li>`)}</ul>`
             : html`<p class="note">Bildirdiğiniz ödemeler ve sonuçları burada görünür.</p>`), notifications?.length > 5 && html`<a class="link" href="#bildirimler">Tümü${icon('right')}</a>`)}

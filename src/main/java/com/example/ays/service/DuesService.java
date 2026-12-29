@@ -25,10 +25,25 @@ public class DuesService {
 
     private final DuesRepository duesRepository;
     private final LedgerService ledgerService;
+    private final CurrentUserService currentUserService;
 
+    /** Yönetici bütün aidatları, sakin yalnızca kendi dairesininkileri görür. Dairesi atanmamış sakine boş liste döner. */
     @Transactional(readOnly = true)
     public List<Dues> findAll(AppUser user) {
-        return duesRepository.findAll();
+        List<Dues> all = duesRepository.findAll();
+        if (currentUserService.isAdmin(user)) {
+            return all;
+        }
+        if (user.getApartmentNo() == null) {
+            return List.of();
+        }
+        String own = apartmentKey(user.getApartmentNo());
+        return all.stream().filter(dues -> own.equals(apartmentKey(dues.getApartmentNo()))).toList();
+    }
+
+    /** Arayüzdeki gibi yalnızca büyük-küçük harfi ve kenar boşluğu farklı yazımlar aynı daire sayılır. */
+    private static String apartmentKey(String apartmentNo) {
+        return apartmentNo.trim().toLowerCase(TURKISH);
     }
 
     @Transactional

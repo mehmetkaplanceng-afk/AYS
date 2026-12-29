@@ -1,5 +1,6 @@
 package com.example.ays.controller;
 
+import com.example.ays.dto.ApartmentAssignRequest;
 import com.example.ays.dto.PasswordResetRequest;
 import com.example.ays.dto.RoleChangeRequest;
 import com.example.ays.entity.AppUser;
@@ -33,6 +34,20 @@ public class UserController {
     public List<AppUser> findAll(@RequestHeader("Authorization") String authorization) {
         currentUserService.requireAdmin(currentUserService.fromAuthorization(authorization));
         return userService.findAll();
+    }
+
+    /** Oturumdaki kişinin güncel bilgisi; daire ataması tekrar giriş yapmadan görünür. */
+    @GetMapping("/me")
+    public AppUser me(@RequestHeader("Authorization") String authorization) {
+        return currentUserService.fromAuthorization(authorization);
+    }
+
+    @PostMapping("/{id}/apartment")
+    public AppUser assignApartment(@RequestHeader("Authorization") String authorization,
+                                   @PathVariable Long id,
+                                   @Valid @RequestBody ApartmentAssignRequest request) {
+        currentUserService.requireAdmin(currentUserService.fromAuthorization(authorization));
+        return userService.assignApartment(id, request.getApartmentNo());
     }
 
     @PostMapping("/{id}/role")

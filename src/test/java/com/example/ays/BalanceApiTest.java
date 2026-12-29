@@ -38,7 +38,7 @@ class BalanceApiTest extends ApiTestSupport {
         assertThat(post("/api/dues/" + duesId + "/pay", admin, Map.of("bankAccountId", account)).status()).isEqualTo(200);
 
         assertThat(balanceOf(account)).isEqualByComparingTo("1500");
-        Response list = get("/api/dues", resident);
+        Response list = get("/api/dues", admin);
         assertThat(list.status()).isEqualTo(200);
         assertThat(list.<String>read("$[0].status")).isEqualTo("PAID");
     }

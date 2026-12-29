@@ -42,4 +42,7 @@ public class AppUser {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private UserRole role;
+
+    /** Yöneticinin atadığı daire; aidatlardaki daire adıyla eşleşir. Atanmadıysa boştur. */
+    private String apartmentNo;
 }

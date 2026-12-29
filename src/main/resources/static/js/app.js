@@ -23,7 +23,7 @@ import { reportsView } from './views/reports.js';
 const PAGES = [
     { id: 'genel', view: dashboardView, icon: 'home', admin: 'Genel bakış', resident: 'Genel bakış', group: 'Genel' },
     { id: 'bildirimler', view: notificationsView, icon: 'inbox', admin: 'Ödeme bildirimleri', resident: 'Ödemelerim', short: 'Bildirimler', group: 'Genel' },
-    { id: 'aidatlar', view: duesView, icon: 'dues', admin: 'Aidatlar', resident: 'Aidat çizelgesi', short: 'Aidatlar', group: 'Finans yönetimi' },
+    { id: 'aidatlar', view: duesView, icon: 'dues', admin: 'Aidatlar', resident: 'Aidatlarım', short: 'Aidatlar', group: 'Finans yönetimi' },
     { id: 'giderler', view: expensesView, icon: 'expense', admin: 'Giderler', resident: 'Ortak giderler', short: 'Giderler', group: 'Finans yönetimi' },
     { id: 'hesaplar', view: accountsView, icon: 'wallet', admin: 'Kasa ve banka', group: 'Finans yönetimi' },
     { id: 'raporlar', view: reportsView, icon: 'report', admin: 'Raporlar', resident: 'Raporlar', group: 'Finans yönetimi' },
@@ -226,7 +226,7 @@ function openMore() {
 
 function openSearch() {
     if (hasOpenPanel()) return;
-    load(isAdmin() ? ['dues', 'accounts', 'users', 'expenses'] : ['dues']).then(() => openPalette(entries));
+    load(isAdmin() ? ['dues', 'accounts', 'users', 'expenses'] : []).then(() => openPalette(entries));
 }
 
 function entries() {
@@ -239,7 +239,7 @@ function entries() {
         ] : [action('Ödeme bildir', 'inbox', reportPayment)]),
         ...pages().map(p => ({ group: 'Sayfalar', label: nameOf(p), icon: p.icon, run: () => go(p.id), always: true })),
         action('Temayı değiştir', 'moon', toggleTheme),
-        ...apartments(dues || []).map(u => ({
+        ...(isAdmin() ? apartments(dues || []) : []).map(u => ({
             group: 'Daireler', label: u.name, note: `${u.dues.length} aidat`, icon: 'home',
             run() {
                 setDuesFilter({ q: u.name });

@@ -1,5 +1,5 @@
 import { html, setHtml, $, debounce } from '../core/html.js';
-import { isFresh, mutate, store } from '../core/store.js';
+import { apartments, isFresh, load, mutate, store } from '../core/store.js';
 import { fold, initials } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { empty } from '../ui/art.js';
@@ -18,13 +18,14 @@ export const usersView = {
         let role = 'all';
         let query = '';
         setHtml(root, html`
-            ${pageHead({ title: 'Kişiler', text: 'Kişiler giriş ekranından kendileri kayıt olur.' })}
-            <div class="toolbar"><div data-roles></div><label class="search push">${icon('search')}<input type="search" placeholder="Ad veya e-posta ara" aria-label="Kişilerde ara"></label></div>
+            ${pageHead({ title: 'Kişiler', text: 'Kişiler giriş ekranından kendileri kayıt olur. Sakinler aidatlarını, siz dairelerini belirledikten sonra görür.' })}
+            <div class="toolbar"><div data-roles></div><label class="search push">${icon('search')}<input type="search" placeholder="Ad, e-posta veya daire ara" aria-label="Kişilerde ara"></label></div>
             <div data-table></div>`);
         const table = new Table($('[data-table]', root), {
             id: 'users', unit: 'kişi',
             columns: [
                 { key: 'name', label: 'Kişi', cell: u => html`<span class="person">${avatar(u.fullName)}<span><strong>${u.fullName}${isSelf(u) && html` <em>siz</em>`}</strong><small>${u.email}</small></span></span>`, sort: u => u.fullName, main: true },
+                { key: 'unit', label: 'Daire', cell: u => u.apartmentNo || html`<small>Belirlenmedi</small>`, sort: u => u.apartmentNo || '' },
                 { key: 'role', label: 'Rol', cell: roleBadge, sort: u => u.role }
             ],
             onRow: openUser, rowLabel: u => `${u.fullName} bilgilerini aç`, rowClass: u => isFresh('users', u.id) ? 'fresh' : ''
@@ -33,7 +34,7 @@ export const usersView = {
             const list = store.lists.users;
             const wait = notReady(list);
             if (wait) return setHtml($('[data-table]', root), wait);
-            const found = list.filter(u => fold(`${u.fullName} ${u.email}`).includes(fold(query)));
+            const found = list.filter(u => fold(`${u.fullName} ${u.email} ${u.apartmentNo || ''}`).includes(fold(query)));
             setHtml($('[data-roles]', root), segments('role', [['all', 'Tümü'], ['ADMIN', 'Yöneticiler'], ['USER', 'Sakinler']]
                 .map(([id, label]) => [id, label, found.filter(u => id === 'all' || u.role === id).length]), role, 'Rol'));
             table.update(found.filter(u => role === 'all' || u.role === role), { resetPage, emptyState: empty({ art: 'search', title: 'Eşleşen kişi yok', text: 'Aramayı veya rolü değiştirin.' }) });
@@ -56,7 +57,7 @@ export const usersView = {
 
 const POWERS = {
     ADMIN: ['Aidat, gider ve hesap ekleyip silebilir', 'Ödeme bildirimlerini onaylayıp reddedebilir', 'Kişilerin rolünü ve şifresini değiştirebilir', 'E-posta ve robot doğrulaması ayarlarını değiştirebilir'],
-    USER: ['Bütün aidatları ve giderleri görebilir', 'Ödeme bildirebilir', 'Yalnızca kendi bildirimlerini görür']
+    USER: ['Yalnızca kendi dairesinin aidatlarını görür', 'Ortak giderleri görebilir', 'Ödeme bildirebilir ve kendi bildirimlerini görür']
 };
 
 export function openUser(user, rows = []) {
@@ -67,12 +68,18 @@ export function openUser(user, rows = []) {
         title: user.fullName, eyebrow: 'Kişi', prev: step(-1), next: step(1),
         body: html`
             <div class="person person-big">${avatar(user.fullName)}<span>${roleBadge(user)}<small>${user.email}</small></span></div>
+            <dl class="facts"><div><dt>Daire</dt><dd>${user.apartmentNo || 'Belirlenmedi'}</dd></div></dl>
+            <button type="button" class="btn" data-unit>${icon('home')}<span>${user.apartmentNo ? 'Daireyi değiştir' : 'Daire belirle'}</span></button>
             <h3 class="section-title">Yapabildikleri</h3><ul class="ticks">${POWERS[user.role].map(p => html`<li>${icon('check')}${p}</li>`)}</ul>
             ${isSelf(user) && html`<p class="note">Kendi rolünüzü buradan değiştiremezsiniz. Şifrenizi Ayarlar sayfasından değiştirin.</p>`}`,
         footer: !isSelf(user) && html`
             <button type="button" class="btn" data-password>${icon('key')}<span>Şifre belirle</span></button>
             <button type="button" class="btn ${promote ? 'btn-primary' : 'btn-quiet-danger'}" data-change>${promote ? 'Yönetici yap' : 'Yöneticiliği kaldır'}</button>`,
         onMount(element) {
+            $('[data-unit]', element).addEventListener('click', () => {
+                panel.close();
+                setUnit(user);
+            });
             $('[data-password]', element)?.addEventListener('click', () => {
                 panel.close();
                 setPassword(user);
@@ -90,6 +97,22 @@ export function openUser(user, rows = []) {
                 panel.close();
                 toast('Rol değişti. Kişinin ekranı, tekrar giriş yaptığında yenilenir.');
             });
+        }
+    });
+}
+
+async function setUnit(user) {
+    await load(['dues']);
+    const units = apartments(store.lists.dues || []);
+    openForm({
+        kind: 'modal', title: 'Daire belirle', submitLabel: 'Kaydet',
+        text: user.role === 'ADMIN' ? `${user.fullName} yönetici olduğu için dairesi listelerde işaretli görünür.` : `${user.fullName} yalnızca bu dairenin aidatlarını görür.`,
+        fields: html`${field({ name: 'apartmentNo', label: 'Daire', value: user.apartmentNo || '', required: false, hint: 'Aidatlardaki adıyla aynı yazın. Bağlantıyı kaldırmak için boş bırakın.', attrs: html`maxlength="255" list="user-units" autocomplete="off" placeholder="Örn. Daire 12"` })}
+            <datalist id="user-units">${units.map(u => html`<option value="${u.name}"></option>`)}</datalist>`,
+        async onSubmit(values) {
+            const name = values.apartmentNo.trim();
+            await mutate('POST', `/api/users/${user.id}/apartment`, { apartmentNo: name }, ['users'], `users:${user.id}`);
+            toast(!name ? 'Kişinin daire bağlantısı kaldırıldı.' : units.some(u => u.key === fold(name)) ? `Kişi ${name} ile eşleşti.` : `${name} kaydedildi. Bu adla henüz aidat yok.`);
         }
     });
 }

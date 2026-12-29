@@ -1,5 +1,5 @@
 import { html, setHtml, $, $$, debounce } from '../core/html.js';
-import { dueState, find, isAdmin, isFresh, isPaid, isPending, mutate, store } from '../core/store.js';
+import { dueState, find, isAdmin, isFresh, isPaid, isPending, load, mutate, myUnit, store } from '../core/store.js';
 import { byText, date, fold, money, monthName, monthOf, sum, thisMonth } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { empty } from '../ui/art.js';
@@ -109,8 +109,10 @@ function review(notification, rows) {
     if (!hasAccount()) return;
     const index = rows.findIndex(n => n.id === notification.id);
     const step = offset => index >= 0 && rows[index + offset] ? () => openNotification(rows[index + offset], rows) : null;
+    // Gönderenin kendi dairesi ve bildirilen tutara eşit aidatlar üstte görünür
+    const own = d => !!notification.user?.apartmentNo && fold(d.apartmentNo) === fold(notification.user.apartmentNo);
     const unpaid = (store.lists.dues || []).filter(d => !isPaid(d))
-        .sort((a, b) => (b.kurus === notification.kurus) - (a.kurus === notification.kurus) || byText(a.dueDate, b.dueDate) || byText(a.apartmentNo, b.apartmentNo));
+        .sort((a, b) => own(b) - own(a) || (b.kurus === notification.kurus) - (a.kurus === notification.kurus) || byText(a.dueDate, b.dueDate) || byText(a.apartmentNo, b.apartmentNo));
     const months = [...new Set(unpaid.map(d => monthOf(d.dueDate)))].sort();
     const chosen = new Set();
     let mode = null;
@@ -147,7 +149,7 @@ function review(notification, rows) {
                 const shown = unpaid.filter(d => chosen.has(d.id) || (fold(d.apartmentNo).includes(q) && d.dueDate.startsWith(month)));
                 setHtml($('[data-dues]', form), shown.length ? shown.slice(0, 200).map(d => html`
                     <label class="check"><input type="checkbox" value="${d.id}" ${chosen.has(d.id) ? 'checked' : ''}>
-                        <span><strong>${d.apartmentNo}</strong><small>${date(d.dueDate)}${d.kurus === notification.kurus && ', tutar bildirimle aynı'}</small></span>
+                        <span><strong>${d.apartmentNo}</strong><small>${date(d.dueDate)}${own(d) && ', gönderenin dairesi'}${d.kurus === notification.kurus && ', tutar bildirimle aynı'}</small></span>
                         ${stateBadge(dueState(d))}<b>${money(d.kurus)}</b></label>`) : html`<p class="note">Aramaya uyan aidat yok.</p>`);
             };
             const drawSummary = () => {
@@ -225,7 +227,8 @@ function review(notification, rows) {
 }
 
 // ================= Sakin: ödeme bildirme =================
-export function reportPayment() {
+export async function reportPayment() {
+    await load(['me']);
     let preview = false;
     openForm({
         title: 'Ödeme bildir', submitLabel: 'Devam et',
@@ -234,7 +237,7 @@ export function reportPayment() {
                 <p class="lead">Ödemeyi bankadan veya elden yaptıktan sonra doldurun.</p>
                 ${field({ name: 'amount', label: 'Ödediğiniz tutar', type: 'money', attrs: html`class="input-big"` })}
                 <div class="field-row">
-                    ${field({ name: 'unit', label: 'Daire', attrs: html`maxlength="40" placeholder="Örn. Daire 12"` })}
+                    ${field({ name: 'unit', label: 'Daire', value: myUnit() || '', attrs: html`maxlength="40" placeholder="Örn. Daire 12"` })}
                     ${field({ name: 'period', label: 'Hangi ayın aidatı', type: 'month', value: thisMonth() })}
                 </div>
                 ${field({ name: 'note', label: 'Not', required: false, attrs: html`maxlength="160" placeholder="Örn. havaleyi eşim yaptı"` })}
