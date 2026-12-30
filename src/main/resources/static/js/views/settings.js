@@ -120,7 +120,7 @@ export function changePassword() {
         fields: html`${field({ name: 'currentPassword', label: 'Mevcut şifre', type: 'password', attrs: html`autocomplete="current-password"` })}
             ${field({ name: 'newPassword', label: 'Yeni şifre', type: 'password', hint: 'En az 8 karakter', attrs: html`minlength="8" maxlength="72" autocomplete="new-password"` })}`,
         async onSubmit(values) {
-            await api('POST', '/api/auth/password', values);
+            await api('POST', '/api/auth/password', { ...values, remember: store.user.remember });
             toast('Şifreniz değişti.');
             renewPush();
         }

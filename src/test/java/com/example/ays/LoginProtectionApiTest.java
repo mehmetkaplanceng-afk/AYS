@@ -60,6 +60,21 @@ class LoginProtectionApiTest extends ApiTestSupport {
     }
 
     @Test
+    void sessionEndsWithTheBrowserUnlessRemembered() {
+        Map<String, Object> login = Map.of("email", "sakin@example.test", "password", PASSWORD, "remember", false);
+        Response forgotten = post("/api/auth/login", null, login);
+        assertThat(forgotten.headers().firstValue("Set-Cookie").orElseThrow()).contains("HttpOnly")
+                .doesNotContain("Max-Age", "Expires");
+        assertThat(login("sakin@example.test", PASSWORD).headers().firstValue("Set-Cookie").orElseThrow())
+                .contains("Max-Age=604800");
+
+        Response changed = post("/api/auth/password", resident,
+                Map.of("currentPassword", PASSWORD, "newPassword", "yepyeni-sifre", "remember", false));
+        assertThat(changed.status()).isEqualTo(200);
+        assertThat(changed.headers().firstValue("Set-Cookie").orElseThrow()).doesNotContain("Max-Age");
+    }
+
+    @Test
     void otherSitesCannotActWithTheCookie() {
         String cookie = "ays_token=" + admin;
         assertThat(sendWithHeaders("POST", "/api/dues", DUES,

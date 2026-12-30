@@ -19,4 +19,7 @@ public class LoginRequest {
     private String password;
 
     private String recaptchaToken;
+
+    /** false ise oturum tarayıcı kapanınca biter; belirtilmezse hatırlanır. */
+    private boolean remember = true;
 }

@@ -100,7 +100,7 @@
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; padding: 8px 0 26px; }
 
 /* ---------- Pencereler ---------- */
-.win { display: grid; justify-items: center; gap: 1px; min-width: 0; padding: 5px 2px 6px; border-radius: var(--r-s); font-size: 12px; color: var(--on-deep-muted); transition: background var(--t-fast); }
+.win { display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; padding: 5px 2px 6px; border-radius: var(--r-s); font-size: 12px; color: var(--on-deep-muted); transition: background var(--t-fast); }
 .win:hover { background: rgb(255 255 255 / .08); color: var(--on-deep); }
 .win span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .win-art { width: 46px; height: 46px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -128,8 +128,11 @@
 .win-home { background: rgb(224 172 108 / .13); box-shadow: inset 0 0 0 1.5px #d9a568; color: var(--on-deep); }
 .win-home:hover { background: rgb(224 172 108 / .22); }
 .win-home .win-frame { stroke: #e6b87e; }
-.win .home-tag { margin: 2px 0 0; padding: 0; border: 0; color: #ecc48f; }
-.matrix th .home-tag { display: flex; width: max-content; margin: 2px 0 0; }
+.win .home-tag { max-width: 100%; margin: 2px 0 0; padding: 0; border: 0; color: #ecc48f; }
+/* Dar pencerede yazıya yer kalsın; telefonların yazı tipi daha geniş olabilir */
+.strip-windows .home-tag { font-size: 11px; letter-spacing: -.01em; }
+.strip-windows .home-tag .icon { display: none; }
+.matrix th .home-tag { display: flex; margin: 1px 0 0; padding: 0; border: 0; }
 .is-home > :first-child { box-shadow: inset 3px 0 var(--accent); }
 .facade { position: relative; max-width: 940px; margin: 34px auto 18px; background: var(--deep); color: var(--on-deep); border-radius: 3px 3px 0 0; }
 .facade-roof { position: absolute; left: -10px; right: -10px; top: -10px; height: 10px; background: var(--deep-2); border-radius: 2px; }
@@ -291,7 +294,10 @@
 .auth h1 { margin-bottom: 22px; font: 620 27px/1.25 var(--font-display); letter-spacing: -.015em; }
 .auth h1:has(+ .lead) { margin-bottom: 8px; }
 .auth .btn-wide { margin-top: 6px; }
-.auth-aside { margin: -6px 0 16px; font-size: 14px; }
+.auth-aside { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; margin: -8px 0 14px; font-size: 14px; }
+.auth-aside .check { gap: 9px; min-height: 44px; padding: 0; border: 0; }
+.auth-aside .check:hover { background: none; }
+.auth-aside a { padding: 11px 0; }
 .auth-switch { margin-top: 20px; color: var(--text-2); text-align: center; }
 .auth-links { display: flex; justify-content: center; gap: 22px; margin-top: 30px; font-size: 14px; }
 .auth-result p { margin: -12px 0 22px; color: var(--text-2); }

@@ -3,7 +3,7 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { icon, logo } from '../ui/icons.js';
 import { scene, street } from '../ui/art.js';
-import { field, selectField, showError, validate, valuesOf } from '../ui/forms.js';
+import { checkField, field, selectField, showError, validate, valuesOf } from '../ui/forms.js';
 import { setBusy } from '../ui/overlay.js';
 import { Recaptcha } from '../ui/recaptcha.js';
 
@@ -19,7 +19,7 @@ const FORMS = {
     giris: {
         title: 'Giriş yapın', submit: 'Giriş yap', captcha: true, endpoint: '/api/auth/login',
         fields: () => html`${email()}${field({ name: 'password', label: 'Şifre', type: 'password', attrs: html`autocomplete="current-password"` })}
-            <p class="auth-aside"><a href="#sifremi-unuttum">Şifremi unuttum</a></p>`,
+            <div class="auth-aside">${checkField({ name: 'remember', label: 'Beni hatırla', checked: true })}<a href="#sifremi-unuttum">Şifremi unuttum</a></div>`,
         after: html`Hesabınız yok mu? <a href="#kayit">Hesap oluşturun</a>`
     },
     kayit: {
@@ -79,6 +79,7 @@ export function mountAuth(root, { onSession, notice }) {
             $('.form-error', element).textContent = '';
             if (button.disabled || !validate(element)) return;
             const values = valuesOf(element);
+            if (id === 'giris') values.remember = element.elements.remember.checked;
             setBusy(null, button, true);
             try {
                 if (captcha) {
@@ -92,7 +93,7 @@ export function mountAuth(root, { onSession, notice }) {
                     $('h1', box).focus();
                     return;
                 }
-                onSession(data, id === 'sifre-yenile' ? 'Yeni şifreniz kaydedildi.' : '');
+                onSession({ ...data, remember: values.remember }, id === 'sifre-yenile' ? 'Yeni şifreniz kaydedildi.' : '');
             } catch (error) {
                 if (id === 'sifre-yenile' && error.status === 400 && !error.fields) {
                     setHtml(box, result('offline', 'Bağlantı artık geçerli değil', error.message, html`<a class="btn btn-primary" href="#sifremi-unuttum">Yeni bağlantı iste</a>`));

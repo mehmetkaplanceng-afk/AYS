@@ -64,13 +64,13 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
         settingsService.requireHuman(request.getRecaptchaToken());
-        return withSessionCookie(HttpStatus.CREATED, authService.register(request, http.getRemoteAddr()), http);
+        return withSessionCookie(HttpStatus.CREATED, authService.register(request, http.getRemoteAddr()), true, http);
     }
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
         settingsService.requireHuman(request.getRecaptchaToken());
-        return withSessionCookie(HttpStatus.OK, authService.login(request, http.getRemoteAddr()), http);
+        return withSessionCookie(HttpStatus.OK, authService.login(request, http.getRemoteAddr()), request.isRemember(), http);
     }
 
     @PostMapping("/logout")
@@ -87,7 +87,7 @@ public class AuthController {
                                                        @Valid @RequestBody PasswordChangeRequest request,
                                                        HttpServletRequest http) {
         AppUser user = currentUserService.fromAuthorization(authorization);
-        return withSessionCookie(HttpStatus.OK, authService.changePassword(user.getId(), request), http);
+        return withSessionCookie(HttpStatus.OK, authService.changePassword(user.getId(), request), request.isRemember(), http);
     }
 
     /** Adresin kayıtlı olup olmadığını belli etmemek için her durumda aynı yanıtı verir. */
@@ -102,12 +102,15 @@ public class AuthController {
     public ResponseEntity<AuthResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request,
                                                       HttpServletRequest http) {
         AuthResponse session = passwordResetService.resetPassword(request.getToken(), request.getNewPassword());
-        return withSessionCookie(HttpStatus.OK, session, http);
+        return withSessionCookie(HttpStatus.OK, session, true, http);
     }
 
-    private ResponseEntity<AuthResponse> withSessionCookie(HttpStatus status, AuthResponse session, HttpServletRequest http) {
+    private ResponseEntity<AuthResponse> withSessionCookie(HttpStatus status, AuthResponse session, boolean remember,
+                                                           HttpServletRequest http) {
+        // Süresi olmayan çerezi tarayıcı kapanınca siler
+        Duration maxAge = remember ? sessionMaxAge : Duration.ofSeconds(-1);
         return ResponseEntity.status(status)
-                .header(HttpHeaders.SET_COOKIE, sessionCookie(session.getToken(), sessionMaxAge, http))
+                .header(HttpHeaders.SET_COOKIE, sessionCookie(session.getToken(), maxAge, http))
                 .body(session);
     }
 

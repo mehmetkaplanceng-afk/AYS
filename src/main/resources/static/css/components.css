@@ -316,6 +316,8 @@ input:disabled { opacity: .5; cursor: not-allowed; }
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .table, .table :is(tbody, tfoot) { display: block; }
   .table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+  .table tbody tr.is-home { box-shadow: inset 3px 0 var(--accent); }
+  .table tbody tr.is-home > :first-child { box-shadow: none; }
   .table tbody td { display: block; height: auto; padding: 0; border: 0; color: var(--text-2); font-size: 13.5px; }
   .table tbody td.main { flex: 1 1 58%; color: var(--text); font-size: 15px; }
   .table tbody td.end { order: -1; margin-left: auto; color: var(--text); font-size: 15px; }

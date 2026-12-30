@@ -15,4 +15,7 @@ public class PasswordChangeRequest {
     @Size(min = 8, max = 72)
     @NotBlank
     private String newPassword;
+
+    /** false ise oturum tarayıcı kapanınca biter; belirtilmezse hatırlanır. */
+    private boolean remember = true;
 }
