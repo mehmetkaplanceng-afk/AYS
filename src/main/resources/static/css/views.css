@@ -43,6 +43,11 @@
 .calm .scene { width: 96px; height: 72px; margin: 0; flex: none; }
 .rows > li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .rows > li:last-child { border-bottom: 0; }
+.rows .grow { flex: 1; padding: 10px 0; }
+.rows .grow strong { display: inline; }
+.rows li > a { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 54px; padding: 7px 8px; margin: 0 -8px; border-radius: var(--r-m); color: inherit; text-decoration: none; }
+.rows li > a:hover { background: var(--surface-3); }
+.rows li > a > span:first-child { flex: 1; min-width: 0; }
 .rows button:not(.btn) { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 54px; padding: 7px 8px; margin: 0 -8px; border-radius: var(--r-m); transition: background var(--t-fast); }
 .rows button:not(.btn):hover { background: var(--surface-3); }
 .rows button > span:first-child { flex: 1; min-width: 0; }
@@ -106,6 +111,11 @@
 .w-overdue .pane-glass { fill: #ea857b; }
 .w-mixed .pane-glass { fill: #6fcaa2; }
 .w-mixed .pane-half { fill: #ea857b; }
+.w-plan .pane-glass { fill: #2f665a; }
+.w-plan.win-home .pane-glass { fill: #e6b87e; }
+.w-plan:hover { background: none; }
+.w-plan.win-home:hover { background: rgb(224 172 108 / .13); }
+.win-gap { border-bottom: 1px solid var(--deep-line); }
 .lighting .win:not(.w-none) :is(.pane-glass, .pane-half, .glyph) { animation: light 420ms calc(120ms + var(--i) * 16ms) var(--ease-both) backwards; }
 @keyframes light { from { opacity: .12; } }
 .win.fresh { animation: none; }
@@ -127,6 +137,7 @@
 .facade-sign strong { font: 600 17px/1.4 var(--font-display); }
 .facade-sign span { color: var(--on-deep-muted); font-variant-numeric: tabular-nums; }
 .facade-grid { --cell: 104px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); padding: 0 18px; max-height: 62vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent; }
+.facade-full .facade-grid { max-height: none; }
 .facade .win { padding: 14px 4px 10px; border-radius: 0; border-bottom: 1px solid var(--deep-line); font-size: 13px; }
 .facade .win-art { width: 62px; height: 62px; }
 .zoom-0 { --cell: 74px !important; }
@@ -189,6 +200,28 @@
 .moves b { white-space: nowrap; }
 
 /* ---------- Ayarlar ---------- */
+.plan-settings { margin-top: 34px; border-top: 1px solid var(--line); }
+.stack { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+
+/* ---------- Duyurular ---------- */
+.posts { display: grid; gap: 14px; max-width: 760px; }
+.post { padding: 20px 22px 12px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
+.post.is-pinned { border-color: var(--warn-fill); }
+.post header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.post h2 { font: 620 18px/1.35 var(--font-display); overflow-wrap: anywhere; }
+.post-body { max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; }
+.post footer { display: flex; align-items: center; min-height: 38px; margin-top: 10px; color: var(--text-2); font-size: 13px; }
+.post footer span { flex: 1; }
+.panel .post-body { margin-bottom: 24px; }
+
+/* ---------- Onay bekleyen kişi ---------- */
+.waiting { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 100dvh; padding: 32px 20px; text-align: center; }
+.waiting .brand { margin-bottom: 20px; color: var(--primary); text-align: left; }
+.waiting h1 { font: 620 25px/1.25 var(--font-display); letter-spacing: -.015em; }
+.waiting > p { max-width: 46ch; color: var(--text-2); }
+.waiting .facts { width: min(100%, 380px); margin: 10px 0; }
+.waiting-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
 .settings-group { max-width: 680px; margin-bottom: 34px; }
 .settings-group .note { margin-top: 12px; }
 .setting { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; min-height: 66px; padding: 10px 0; border-bottom: 1px solid var(--line); }

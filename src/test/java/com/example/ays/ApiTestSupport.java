@@ -1,6 +1,15 @@
 package com.example.ays;
 
 import com.example.ays.entity.AppSettings;
+import com.example.ays.repository.MembershipRepository;
+import com.example.ays.repository.BuildingRepository;
+import com.example.ays.repository.ApartmentRepository;
+import com.example.ays.repository.AnnouncementRepository;
+import com.example.ays.repository.ServiceRequestRepository;
+import com.example.ays.repository.BuildingDocumentRepository;
+import com.example.ays.repository.DocumentContentRepository;
+import com.example.ays.entity.Building;
+import com.example.ays.entity.Membership;
 import com.example.ays.repository.AppSettingsRepository;
 import com.example.ays.repository.AppUserRepository;
 import com.example.ays.repository.AuthTokenRepository;
@@ -117,6 +126,24 @@ abstract class ApiTestSupport {
     @Autowired
     PaymentNotificationRepository notifications;
 
+    @Autowired
+    MembershipRepository memberships;
+    @Autowired
+    BuildingRepository buildings;
+    @Autowired
+    ApartmentRepository apartments;
+    @Autowired
+    AnnouncementRepository announcements;
+    @Autowired
+    ServiceRequestRepository serviceRequests;
+    @Autowired
+    BuildingDocumentRepository documents;
+    @Autowired
+    DocumentContentRepository documentContents;
+
+    /** İlk yönetici kaydolunca oluşan apartman. */
+    long building;
+
     /** Oturum anahtarları. */
     String admin;
     String resident;
@@ -128,6 +155,12 @@ abstract class ApiTestSupport {
         rateLimiter.resetAll();
         mailbox.messages.clear();
         resetTokens.deleteAllInBatch();
+        documentContents.deleteAllInBatch();
+        documents.deleteAllInBatch();
+        serviceRequests.deleteAllInBatch();
+        announcements.deleteAllInBatch();
+        memberships.deleteAllInBatch();
+        apartments.deleteAllInBatch();
         notifications.deleteAllInBatch();
         expenses.deleteAllInBatch();
         dues.deleteAllInBatch();
@@ -135,13 +168,38 @@ abstract class ApiTestSupport {
         accounts.deleteAllInBatch();
         tokens.deleteAllInBatch();
         users.deleteAllInBatch();
+        buildings.deleteAllInBatch();
         admin = register("Yönetici", "yonetici@example.test");
+        building = buildings.findAll().get(0).getId();
         resident = register("Sakin", "sakin@example.test");
+        join("sakin@example.test", building, null, false);
     }
 
     String register(String fullName, String email) {
         return post("/api/auth/register", null,
                 Map.of("fullName", fullName, "email", email, "password", PASSWORD, "recaptchaToken", "gecerli")).read("$.token");
+    }
+
+    /** Kişiyi yönetici onayı beklemeden apartmana ekler. */
+    void join(String email, long buildingId, String apartmentNo, boolean manager) {
+        memberships.save(Membership.builder()
+                .user(users.findByEmail(email).orElseThrow())
+                .building(buildings.findById(buildingId).orElseThrow())
+                .approved(true).manager(manager).apartmentNo(apartmentNo).build());
+    }
+
+    long createBuilding(String name) {
+        return buildings.save(Building.builder().name(name).build()).getId();
+    }
+
+    long userId(String email) {
+        return users.findByEmail(email).orElseThrow().getId();
+    }
+
+    /** İsteği belirli bir apartman için gönderir. */
+    Response in(long buildingId, String method, String path, String token, Object body) {
+        return sendWithHeaders(method, path, body == null ? null : jsonMapper.writeValueAsString(body),
+                Map.of("Authorization", "Bearer " + token, "X-Building-Id", String.valueOf(buildingId)));
     }
 
     Response login(String email, String password) {
@@ -193,8 +251,12 @@ abstract class ApiTestSupport {
     }
 
     Response sendWithHeaders(String method, String path, String json, Map<String, String> headers) {
+        return sendBody(method, path, json, "application/json", headers);
+    }
+
+    Response sendBody(String method, String path, String json, String contentType, Map<String, String> headers) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .header("Content-Type", "application/json")
+                .header("Content-Type", contentType)
                 .method(method, json == null
                         ? HttpRequest.BodyPublishers.noBody()
                         : HttpRequest.BodyPublishers.ofString(json));

@@ -1,5 +1,5 @@
 import { html, setHtml, $ } from '../core/html.js';
-import { dueState, isAdmin, isOverdue, isPaid, lateDays, store } from '../core/store.js';
+import { dueState, isManager, isOverdue, isPaid, lateDays, store } from '../core/store.js';
 import { amountText, byText, currencyOf, date, ibanText, money, monthName, sum, sumByCurrency, thisMonth, toDecimal, today } from '../core/format.js';
 import { icon, logo } from '../ui/icons.js';
 import { bindMonthPicker, groupByCategory, monthPicker, notReady, pageHead, STATES } from '../ui/parts.js';
@@ -86,7 +86,7 @@ export const reportsView = {
     lists: ['expenses', 'dues', 'accounts', 'notifications'],
     residentLists: ['expenses', 'dues', 'notifications'],
     mount(root, sub) {
-        const available = Object.entries(REPORTS).filter(([, r]) => isAdmin() || !r.adminOnly);
+        const available = Object.entries(REPORTS).filter(([, r]) => isManager() || !r.adminOnly);
         const [id, report] = available.find(([key]) => key === sub) || available[0];
         if (report.year && !month) month = thisMonth();
         const update = () => {
@@ -97,7 +97,7 @@ export const reportsView = {
             setHtml(root, html`
                 ${pageHead({
                     title: 'Raporlar', actions: html`
-                        ${isAdmin() && html`<button type="button" class="btn" data-csv ${rows.length ? '' : 'disabled'}>${icon('download')}<span>CSV indir</span></button>`}
+                        ${isManager() && html`<button type="button" class="btn" data-csv ${rows.length ? '' : 'disabled'}>${icon('download')}<span>CSV indir</span></button>`}
                         <button type="button" class="btn btn-primary" data-print ${rows.length ? '' : 'disabled'}>${icon('print')}<span>Yazdır veya PDF kaydet</span></button>`
                 })}
                 <div class="toolbar no-print">
@@ -106,7 +106,7 @@ export const reportsView = {
                     ${report.period && html`<button type="button" class="btn btn-quiet" data-all ${month ? '' : 'hidden'}>Tüm dönemleri göster</button>`}
                 </div>
                 ${wait || html`<article class="paper ${report.wide ? 'paper-wide' : ''}">
-                    <header><span class="paper-brand">${logo()}<span><strong>AYS</strong><small>Apartman Yönetim Sistemi</small></span></span>
+                    <header><span class="paper-brand">${logo()}<span><strong>${store.building.name}</strong><small>AYS, Apartman Yönetim Sistemi</small></span></span>
                         <dl><div><dt>Dönem</dt><dd>${period}</dd></div><div><dt>Oluşturulma</dt><dd>${date(localNow(), 'time')}</dd></div></dl></header>
                     <h2>${report.title}</h2>
                     ${!rows.length ? html`<p class="note">Bu dönemde kayıt yok.</p>` : html`

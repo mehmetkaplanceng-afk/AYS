@@ -1,5 +1,7 @@
 package com.example.ays.service;
 
+import com.example.ays.repository.BuildingRepository;
+import com.example.ays.entity.Building;
 import com.example.ays.dto.AuthResponse;
 import com.example.ays.dto.LoginRequest;
 import com.example.ays.dto.PasswordChangeRequest;
@@ -37,6 +39,8 @@ public class AuthService {
     private final PasswordResetTokenRepository resetTokenRepository;
     private final CurrentUserService currentUserService;
     private final RateLimiter rateLimiter;
+    private final BuildingRepository buildingRepository;
+    private final BuildingService buildingService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final String unknownUserHash = passwordEncoder.encode("kayitli-olmayan-kullanici");
 
@@ -55,7 +59,14 @@ public class AuthService {
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(role)
                 .build());
-
+        if (role == UserRole.ADMIN) {
+            buildingRepository.save(Building.builder().name(BuildingUpgrade.DEFAULT_NAME).build());
+        } else if (request.getBuildingId() != null) {
+            if (request.getApartmentNo() == null || request.getApartmentNo().isBlank()) {
+                throw new IllegalArgumentException("Dairenizi yazın.");
+            }
+            buildingService.requestToJoin(user, request.getBuildingId(), request.getApartmentNo());
+        }
         return createToken(user);
     }
 

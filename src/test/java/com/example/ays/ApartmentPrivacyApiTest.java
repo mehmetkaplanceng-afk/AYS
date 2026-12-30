@@ -41,7 +41,7 @@ class ApartmentPrivacyApiTest extends ApiTestSupport {
         assign(admin, "sakin@example.test", "Daire 1");
         assign(admin, "sakin@example.test", "Daire 2");
         assertThat(get("/api/dues", resident).<List<String>>read("$[*].apartmentNo")).containsExactly("Daire 2");
-        assertThat(get("/api/users/me", resident).<String>read("$.apartmentNo")).isEqualTo("Daire 2");
+        assertThat(get("/api/users/me", resident).<String>read("$.buildings[0].apartmentNo")).isEqualTo("Daire 2");
 
         assign(admin, "sakin@example.test", "  ");
 
@@ -51,7 +51,7 @@ class ApartmentPrivacyApiTest extends ApiTestSupport {
     @Test
     void residentCannotAssignApartments() {
         assertThat(assign(resident, "sakin@example.test", "Daire 1").status()).isEqualTo(403);
-        assertThat(get("/api/users/me", resident).<Object>read("$.apartmentNo")).isNull();
+        assertThat(get("/api/users/me", resident).<Object>read("$.buildings[0].apartmentNo")).isNull();
     }
 
     @Test
@@ -70,8 +70,22 @@ class ApartmentPrivacyApiTest extends ApiTestSupport {
         assertThat(get("/api/users/me", resident).body()).doesNotContain("passwordHash", "$2a$");
     }
 
+    @Test
+    void residentSeesTheFloorPlanWithoutPaymentStatusOrNames() {
+        createDues("Daire 1", "100");
+        createDues("Daire 2", "200");
+        assign(admin, "sakin@example.test", "Daire 2");
+        assign(admin, "yonetici@example.test", "Daire 1");
+
+        Response plan = get("/api/apartments", resident);
+
+        assertThat(plan.<List<String>>read("$[*].name")).containsExactlyInAnyOrder("Daire 1", "Daire 2");
+        assertThat(plan.<List<String>>read("$[?(@.own == true)].name")).containsExactly("Daire 2");
+        assertThat(plan.<List<String>>read("$[?(@.managerHome == true)].name")).containsExactly("Daire 1");
+        assertThat(plan.body()).doesNotContain("PAID", "amount", "Yönetici", "@example.test");
+    }
+
     private Response assign(String token, String email, String apartmentNo) {
-        long id = users.findByEmail(email).orElseThrow().getId();
-        return post("/api/users/" + id + "/apartment", token, Map.of("apartmentNo", apartmentNo));
+        return post("/api/users/" + userId(email) + "/apartment", token, Map.of("apartmentNo", apartmentNo));
     }
 }

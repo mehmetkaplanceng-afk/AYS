@@ -13,6 +13,11 @@
 .sidebar nav a { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 14px; border-radius: var(--r-m); color: var(--on-deep-muted); text-decoration: none; white-space: nowrap; transition: color var(--t-fast), background var(--t-fast); }
 .sidebar nav a:hover { color: var(--on-deep); background: rgb(255 255 255 / .05); }
 .sidebar nav a[aria-current] { color: #fff; font-weight: 600; }
+.site-switch { display: flex; align-items: center; gap: 12px; flex: none; height: 44px; margin: 4px 12px 2px; padding: 0 14px; border: 1px solid var(--deep-line); border-radius: var(--r-m); color: var(--on-deep); font-weight: 600; text-align: left; transition: background var(--t-fast); }
+.site-switch:hover { background: var(--deep-active); }
+.site-switch span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-switch .icon:last-child { width: 16px; height: 16px; color: var(--on-deep-muted); }
+[data-sidebar="narrow"] .site-switch :is(span, .icon:last-child) { display: none; }
 .nav-mark { position: absolute; top: 0; left: 12px; right: 12px; border-radius: var(--r-m); background: var(--deep-active); transition: transform 240ms var(--ease-out); }
 .nav-mark::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
 .count { margin-left: auto; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #1e1405; font: 650 12px/22px var(--font); text-align: center; }
@@ -60,7 +65,7 @@ kbd { font: 500 11px/18px var(--font); padding: 0 6px; border: 1px solid var(--l
   .sidebar :is(.brand span, nav p, nav a span) { opacity: 0; }
   .sidebar nav p { height: 17px; padding: 8px 0; }
   .sidebar .count { position: absolute; top: 1px; right: 1px; min-width: 17px; padding: 0 4px; font-size: 10.5px; line-height: 17px; }
-  .side-toggle, .me-name { display: none; }
+  .side-toggle, .me-name, .site-switch :is(span, .icon:last-child) { display: none; }
   .content, .topbar { padding-inline: 22px; }
 }
 
@@ -68,7 +73,9 @@ kbd { font: 500 11px/18px var(--font); padding: 0 6px; border: 1px solid var(--l
   .app { display: block; }
   .sidebar, .crumb, .find kbd, .me-name, .me .icon { display: none; }
   .topbar { height: 56px; padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left)); gap: 2px; background: var(--deep); color: var(--on-deep); border: 0; }
-  .topbar-brand { display: flex; margin-right: auto; }
+  .topbar-brand { display: flex; flex: 1; min-width: 0; height: 44px; gap: 8px; margin-right: auto; color: inherit; text-align: left; }
+  .topbar-brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 1.4; letter-spacing: 0; }
+  .topbar-brand .icon { flex: none; width: 16px; height: 16px; opacity: .75; }
   .topbar-brand .logo { width: 26px; height: 26px; }
   .find { width: 44px; height: 44px; margin: 0; padding: 12px; border: 0; background: none; color: inherit; }
   .find span { display: none; }

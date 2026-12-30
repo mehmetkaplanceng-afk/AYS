@@ -1,5 +1,5 @@
 import { html, setHtml, $, debounce } from '../core/html.js';
-import { isAdmin, isFresh, mutate, store } from '../core/store.js';
+import { isManager, isFresh, mutate, store } from '../core/store.js';
 import { date, fold, money, monthName, shiftMonth, sum, thisMonth, today, parseMoney } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { empty } from '../ui/art.js';
@@ -23,9 +23,9 @@ export const expensesView = {
     mount(root) {
         setHtml(root, html`
             ${pageHead({
-                title: isAdmin() ? 'Giderler' : 'Ortak giderler',
+                title: isManager() ? 'Giderler' : 'Ortak giderler',
                 actions: html`<a class="btn" href="#raporlar/gider">${icon('print')}<span>Yazdır</span></a>
-                    ${isAdmin() && html`<button type="button" class="btn btn-primary" data-new>${icon('plus')}<span>Gider ekle</span></button>`}`
+                    ${isManager() && html`<button type="button" class="btn btn-primary" data-new>${icon('plus')}<span>Gider ekle</span></button>`}`
             })}
             <div class="toolbar">
                 <div data-picker></div>
@@ -65,7 +65,7 @@ export const expensesView = {
             table.update(shown, {
                 resetPage,
                 emptyState: !list.length
-                    ? empty({ art: 'receipt', title: 'Henüz gider yok', text: isAdmin() ? 'Apartman için yaptığınız ilk harcamayı kaydedin.' : 'Yönetim gider eklediğinde burada görünür.', action: isAdmin() && html`<button type="button" class="btn btn-primary" data-new>Gider ekle</button>` })
+                    ? empty({ art: 'receipt', title: 'Henüz gider yok', text: isManager() ? 'Apartman için yaptığınız ilk harcamayı kaydedin.' : 'Yönetim gider eklediğinde burada görünür.', action: isManager() && html`<button type="button" class="btn btn-primary" data-new>Gider ekle</button>` })
                     : empty({ art: 'search', title: 'Bu seçimde gider yok', text: 'Başka bir dönem veya kategori seçin.' })
             });
         };
@@ -133,7 +133,7 @@ export function openExpense(expense, rows = []) {
         body: html`
             <div class="figure"><strong>${money(expense.kurus)}</strong></div>
             <dl class="facts"><div><dt>Tarih</dt><dd>${date(expense.expenseDate, 'long')}</dd></div><div><dt>Açıklama</dt><dd>${expense.description}</dd></div></dl>`,
-        footer: isAdmin() && html`<button type="button" class="btn btn-quiet-danger" data-delete>${icon('trash')}<span>Sil</span></button>`,
+        footer: isManager() && html`<button type="button" class="btn btn-quiet-danger" data-delete>${icon('trash')}<span>Sil</span></button>`,
         onMount: element => $('[data-delete]', element)?.addEventListener('click', async () => {
             const done = await ask({
                 title: 'Gider silinsin mi?', danger: true, submitLabel: 'Gideri sil',

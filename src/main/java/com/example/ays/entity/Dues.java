@@ -37,6 +37,12 @@ public class Dues {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Tek apartmanlı sürümden kalan kayıtlarda, {@code BuildingUpgrade} çalışana kadar boştur. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "building_id")
+    @JsonIgnore
+    private Building building;
+
     @Column(nullable = false)
     private String apartmentNo;
 
@@ -45,6 +51,10 @@ public class Dues {
 
     @Column(nullable = false)
     private LocalDate dueDate;
+
+    /** Son hatırlatma e-postasının günü. */
+    @JsonIgnore
+    private LocalDate remindedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

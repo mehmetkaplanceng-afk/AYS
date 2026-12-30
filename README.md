@@ -21,7 +21,10 @@
 ## Özellikler
 
 ### Genel
-- 🔐 **Rol Tabanlı Kimlik Doğrulama** — Token tabanlı oturum yönetimi; ilk kayıt olan kullanıcı otomatik olarak **Yönetici (Admin)** olur, sonraki kayıtlar **Site Sakini (User)** rolünü alır. Oturum, çıkış yapınca veya 7 gün sonra sona erer.
+- 🔐 **Rol Tabanlı Kimlik Doğrulama** — Token tabanlı oturum yönetimi; ilk kayıt olan kullanıcı **Genel yönetici** olur. Sonrakiler kayıt olurken apartmanını ve dairesini seçer, apartman yöneticisi onaylayana kadar hiçbir bilgiyi göremez. Oturum, çıkış yapınca veya 7 gün sonra sona erer.
+- 🏘️ **Birden Çok Apartman** — Her apartmanın dairesi, aidatı, gideri, hesabı, duyurusu ve yöneticisi ayrıdır; menüden apartman seçilir. Bir kişi birden çok apartmana üye olabilir.
+- 📣 **Duyurular** — Yönetici duyuru yayınlar, isterse e-postayla da gönderir; okunmayanlar menüde sayıyla görünür.
+- 🏢 **Daire Planı** — Daireler kat kat görünür. Sakin planda kendisinin ve yöneticinin dairesini ayırt eder, başkalarının ödeme durumunu göremez.
 - 🔑 **Şifre Değiştirme** — Her kullanıcı kendi şifresini değiştirebilir; diğer cihazlardaki oturumları kapanır.
 - 📧 **Şifremi Unuttum** — E-postayla 30 dakika geçerli, tek kullanımlık şifre yenileme bağlantısı gönderilir.
 - 🤖 **Google reCAPTCHA** — Giriş, kayıt ve şifremi unuttum formlarında robot doğrulaması.
@@ -36,16 +39,21 @@
 - 🏦 **Banka Hesabı & Kasa Yönetimi** — Apartman adına hesap ve kasa tanımlama, düzenleme, IBAN ve bakiye takibi.
 - 📒 **Hesap Hareketleri** — Her hesabın giriş, çıkış ve iptal kayıtları; tarih ve tutara göre süzme.
 - 📋 **Aidat Yönetimi** — Daire bazında aidat tahakkuku, hesap seçerek ödeme alma; tablo, yıllık çizelge ve daire görünümü. Çizelgede aidatlar son ödeme tarihinin ayına göre yerleştirilir.
+- 🧾 **Toplu Aidat** — Bütün dairelere tek seferde, 12 aya kadar aidat ekleme; o ay aidatı olan daire atlanır.
+- ⏰ **Aidat Hatırlatma** — Son ödemeye 3 gün kala ve gecikince haftada bir e-posta. Apartman bilgilerinden açılır, kapalı gelir; e-posta ayarı gerektirir.
+- 🛠️ **Arıza ve Talepler** — Sakinlerin bildirdiği sorunları durum ve yanıtla takip etme.
+- 📁 **Belgeler** — Karar, sözleşme ve fatura arşivi (dosya başına 10 MB); belge herkese veya yalnızca yönetime açılır.
 - 💸 **Gider Yönetimi** — Kategori bazlı gider girişi, seçili hesaptan otomatik bakiye düşümü.
 - ✅ **Ödeme Bildirimi Onay Sistemi** — Onaylarken paranın girdiği hesap ve ödemeyle kapanan aidatlar seçilir; hesap bakiyesi ve aidat durumu birlikte güncellenir.
 - ↩️ **Yanlış Kaydı Geri Alma** — Silinen giderin tutarı hesaba geri eklenir, silinen ödenmiş aidatın tutarı hesaptan geri düşülür.
-- 👥 **Kullanıcı Yönetimi** — Başka kullanıcılara yönetici yetkisi verme, kişileri dairelerine bağlama ve şifresini unutanlara yeni şifre belirleme. Yöneticinin oturduğu daire listelerde işaretli görünür.
+- 👥 **Kullanıcı Yönetimi** — Katılma isteklerini onaylama, yönetici yetkisi verme, kişileri dairelerine bağlama ve şifresini unutanlara yeni şifre belirleme. Yöneticinin oturduğu daire listelerde işaretli görünür.
 - 🔒 **Swagger UI Koruması** — API dokümantasyonuna sadece oturum açmış admin kullanıcıları erişebilir (çerez tabanlı token doğrulama).
 
 ### Kullanıcı (Site Sakini) Paneli
 - 📢 **Ödeme Bildirimi Gönderme** — Tutar ve açıklama girerek yönetime ödeme bildirimi iletme.
 - 📊 **Kendi Aidatlarını Görüntüleme** — Yalnızca yöneticinin atadığı dairenin aidatları görünür; diğer dairelerin kayıtları sunucudan hiç gönderilmez.
 - 📉 **Giderleri Görüntüleme** — Apartman ortak giderlerini salt okunur olarak izleme.
+- 🛠️ **Arıza ve Talep Bildirme** — Bildirilen sorunu yalnızca gönderen ve yönetim görür.
 - 📬 **Bildirim Geçmişi** — Gönderilen bildirimlerin onay durumunu (Bekliyor / Onaylandı / Reddedildi) takip etme.
 
 ---
@@ -73,6 +81,7 @@ AYS/
 │   └── main/
 │       ├── java/com/example/ays/
 │       │   ├── config/
+│       │   │   ├── BuildingAccessResolver.java # İsteğin apartmanı ve kişinin yetkisi
 │       │   │   ├── SecurityHeadersFilter.java  # CSP ve diğer güvenlik başlıkları
 │       │   │   ├── SessionCookieFilter.java    # Oturum çerezi ve CSRF koruması
 │       │   │   └── SwaggerAuthFilter.java      # Swagger'ı admin'e kısıtlayan filtre
@@ -146,7 +155,7 @@ mvn spring-boot:run
 | Adres | Açıklama |
 |---|---|
 | `http://localhost:8081` | Ana uygulama arayüzü |
-| `http://localhost:8081/swagger-ui.html` | API Dokümantasyonu (yalnızca Admin) |
+| `http://localhost:8081/swagger-ui.html` | API Dokümantasyonu (yalnızca genel yönetici) |
 
 > **Veritabanı konsolu:** H2 Console veritabanına şifresiz erişim verdiği için kapalı gelir. Gerekirse `application.properties` içinde `spring.h2.console.enabled=true` yapıp uygulamayı yeniden başlatın, işiniz bitince tekrar kapatın. Adres: `http://localhost:8081/h2-console`, JDBC URL: `jdbc:h2:file:./data/aysdb`, Kullanıcı: `sa`, Şifre: *(boş)*
 
@@ -167,25 +176,24 @@ Yönetici olarak giriş yapıp **Ayarlar** bölümünü açın (telefonda alttak
 
 ## Rol Tabanlı Erişim
 
-| İşlem | Yönetici (Admin) | Site Sakini (User) |
-|---|:---:|:---:|
-| Banka hesabı ekleme, düzenleme, silme | ✅ | ❌ |
-| Aidat tahakkuku, ödeme alma, silme | ✅ | ❌ |
-| Gider girişi ve silme | ✅ | ❌ |
-| Ödeme bildirimlerini onaylama/reddetme | ✅ | ❌ |
-| E-posta ve reCAPTCHA ayarları | ✅ | ❌ |
-| Rol değiştirme, kullanıcıya yeni şifre belirleme | ✅ | ❌ |
-| Swagger UI'a erişim | ✅ | ❌ |
-| Bütün dairelerin aidatlarını görüntüleme | ✅ | ❌ |
-| Kendi dairesinin aidatlarını görüntüleme | ✅ | ✅ |
-| Giderleri görüntüleme | ✅ | ✅ |
-| Ödeme bildirimi gönderme | ❌ | ✅ |
-| Kendi bildirim geçmişini görüntüleme | — | ✅ |
-| Kendi şifresini değiştirme | ✅ | ✅ |
+| İşlem | Genel yönetici | Apartman yöneticisi | Site sakini |
+|---|:---:|:---:|:---:|
+| Bütün apartmanlara erişim, apartman ekleme ve silme | ✅ | ❌ | ❌ |
+| E-posta ve reCAPTCHA ayarları, Swagger UI | ✅ | ❌ | ❌ |
+| Kendi apartmanında hesap, aidat, gider, duyuru, belge yönetimi | ✅ | ✅ | ❌ |
+| Katılma isteği, ödeme bildirimi ve talepleri sonuçlandırma | ✅ | ✅ | ❌ |
+| Apartman yöneticisi atama | ✅ | ✅ | ❌ |
+| Bütün dairelerin aidatlarını görüntüleme | ✅ | ✅ | ❌ |
+| Kendi dairesinin aidatlarını görüntüleme | ✅ | ✅ | ✅ |
+| Daire planı, duyurular, giderler ve herkese açık belgeler | ✅ | ✅ | ✅ |
+| Ödeme bildirimi gönderme | ❌ | ❌ | ✅ |
+| Arıza ve talep oluşturma | ✅ | ✅ | ✅ |
 
-> 🔑 Sisteme ilk kaydolan kullanıcı otomatik olarak **Yönetici** rolünü alır. Sonraki tüm kayıtlar **Site Sakini** rolüyle sisteme katılır; yönetici, **Kişiler** sayfasından onları dairelerine bağlar ve isterse yönetici yetkisi verir. Daireye bağlanmamış sakin hiçbir aidat göremez.
+> 🔑 Kişi onaylanınca yalnızca kendi dairesinin aidatlarını görür. Daireye bağlanmamış sakin hiçbir aidat göremez.
 >
-> Şifresini unutan kullanıcı e-postayla yeni şifre belirler; e-posta ayarlanmadıysa bir yönetici yenileyebilir. E-posta ayarlanmadan tek yönetici şifresini unutursa sisteme girilemeyeceği için en az iki yönetici tanımlamanız önerilir.
+> **Eski sürümden geçiş:** İlk açılışta bütün kayıtlar "Apartmanım" adlı tek bir apartmana taşınır, kayıtlı kişiler onaylı üye olur. Adını **Apartman bilgileri** sayfasından değiştirebilirsiniz. Güncellemeden önce `data/` klasörünü yedekleyin.
+>
+> Şifresini unutan kullanıcı e-postayla yeni şifre belirler; e-posta ayarlanmadıysa bir yönetici yenileyebilir (apartman yöneticisi, yalnızca kendi apartmanına kayıtlı sakinler için). E-posta ayarlanmadan tek yönetici şifresini unutursa sisteme girilemeyeceği için en az iki genel yönetici tanımlamanız önerilir.
 
 ### Deneme Sınırları
 
@@ -202,12 +210,14 @@ Sınır aşılınca `429` döner; sayaçlar uygulama yeniden başlayınca sıfı
 
 ## API Dokümantasyonu
 
-Swagger UI, oturum açmış yöneticiler için `http://localhost:8081/swagger-ui.html` adresinde mevcuttur.
+Swagger UI, oturum açmış genel yöneticiler için `http://localhost:8081/swagger-ui.html` adresinde mevcuttur.
 
 ### Temel Uç Noktalar
 
+Birden çok apartmana erişebilen kişi, apartmana ait isteklerde `X-Building-Id` başlığını göndermelidir. "Yönetici" hem genel yöneticiyi hem o apartmanın yöneticisini, "Admin" yalnızca genel yöneticiyi anlatır.
+
 ```
-GET    /api/auth/config                Giriş ekranı ayarları (reCAPTCHA site anahtarı)
+GET    /api/auth/config                Giriş ekranı ayarları (reCAPTCHA site anahtarı, apartman adları)
 POST   /api/auth/register              Yeni kullanıcı kaydı
 POST   /api/auth/login                 Giriş (token döner)
 POST   /api/auth/logout                Çıkış (token geçersiz olur)
@@ -215,37 +225,57 @@ POST   /api/auth/password              Kendi şifresini değiştir (yeni token d
 POST   /api/auth/forgot-password       Şifre yenileme e-postası iste
 POST   /api/auth/reset-password        E-postadaki anahtarla yeni şifre belirle
 
-GET    /api/users                      Kullanıcıları listele (Admin)
-GET    /api/users/me                   Kendi bilgileri ve dairesi (Giriş yapan herkes)
-POST   /api/users/{id}/apartment       Kişiyi bir daireye bağla (Admin)
-POST   /api/users/{id}/role            Rol değiştir (Admin)
-POST   /api/users/{id}/password        Kullanıcıya yeni şifre belirle (Admin)
+GET    /api/users                      Kullanıcıları listele (Yönetici)
+GET    /api/users/me                   Kendi bilgileri ve apartmanları (Giriş yapan herkes)
+POST   /api/users/{id}/apartment       Kişiyi bir daireye bağla (Yönetici)
+POST   /api/users/{id}/role            Rol değiştir (Yönetici)
+POST   /api/users/{id}/password        Kullanıcıya yeni şifre belirle (Yönetici)
+
+POST   /api/users/{id}/approve         Katılma isteğini onayla (Yönetici)
+DELETE /api/users/{id}                 İsteği reddet veya kişiyi apartmandan çıkar (Yönetici)
+
+POST   /api/buildings                  Apartman ekle (Admin)
+PUT    /api/buildings/{id}             Apartman bilgilerini düzenle (Yönetici)
+DELETE /api/buildings/{id}             Boş apartmanı sil (Admin)
+POST   /api/buildings/{id}/join        Apartmana katılma isteği gönder
+GET    /api/apartments                 Daireler, ödeme bilgisi olmadan (Üyeler)
+POST   /api/apartments                 Daire ekle (Yönetici)
+DELETE /api/apartments/{id}            Kullanılmayan daireyi sil (Yönetici)
+
+GET    /api/announcements              Duyurular (Üyeler); POST, PUT, DELETE (Yönetici)
+GET    /api/requests                   Talepler (sakin yalnızca kendininkileri görür)
+POST   /api/requests                   Talep oluştur
+PUT    /api/requests/{id}              Durum ve yanıt yaz (Yönetici)
+GET    /api/documents                  Belgeler (Üyeler); POST, PUT, DELETE (Yönetici)
+GET    /api/documents/{id}/file        Belgeyi indir
 
 GET    /api/settings                   E-posta ve reCAPTCHA ayarları, şifreler hariç (Admin)
 PUT    /api/settings/mail              Deneme e-postası gönder, çalışırsa kaydet (Admin)
 PUT    /api/settings/recaptcha         Anahtarları dene, çalışırsa kaydet (Admin)
 DELETE /api/settings/{mail|recaptcha}  Özelliği kapat, bilgileri sil (Admin)
 
-GET    /api/bank-accounts              Banka hesaplarını listele (Admin)
-POST   /api/bank-accounts              Yeni hesap ekle (Admin)
-PUT    /api/bank-accounts/{id}         Hesap adını ve IBAN'ı düzenle (Admin)
-GET    /api/bank-accounts/{id}/transactions  Hesap hareketleri (Admin)
-DELETE /api/bank-accounts/{id}         Hareket görmemiş hesabı sil (Admin)
-POST   /api/bank-integrations/top-up   Hesaba para yükle (Admin)
+GET    /api/bank-accounts              Banka hesaplarını listele (Yönetici)
+POST   /api/bank-accounts              Yeni hesap ekle (Yönetici)
+PUT    /api/bank-accounts/{id}         Hesap adını ve IBAN'ı düzenle (Yönetici)
+GET    /api/bank-accounts/{id}/transactions  Hesap hareketleri (Yönetici)
+DELETE /api/bank-accounts/{id}         Hareket görmemiş hesabı sil (Yönetici)
+POST   /api/bank-integrations/top-up   Hesaba para yükle (Yönetici)
 
 GET    /api/dues                       Aidatları listele (sakin yalnızca kendi dairesininkileri görür)
-POST   /api/dues                       Aidat oluştur (Admin)
-POST   /api/dues/{id}/pay              Aidatı seçilen hesaba tahsil et (Admin)
-DELETE /api/dues/{id}                  Aidatı sil, ödenmişse tutarı hesaptan düş (Admin)
+POST   /api/dues                       Aidat oluştur (Yönetici)
+POST   /api/dues/bulk                  Bütün dairelere aidat ekle (Yönetici)
+POST   /api/dues/reminders             Gecikenlere e-posta gönder (Yönetici)
+POST   /api/dues/{id}/pay              Aidatı seçilen hesaba tahsil et (Yönetici)
+DELETE /api/dues/{id}                  Aidatı sil, ödenmişse tutarı hesaptan düş (Yönetici)
 
 GET    /api/expenses                   Giderleri listele (Giriş yapan herkes)
-POST   /api/expenses                   Gider ekle (Admin)
-DELETE /api/expenses/{id}              Gideri sil, tutarı hesaba geri ekle (Admin)
+POST   /api/expenses                   Gider ekle (Yönetici)
+DELETE /api/expenses/{id}              Gideri sil, tutarı hesaba geri ekle (Yönetici)
 
 GET    /api/notifications              Bildirimleri listele (sakin yalnızca kendininkileri görür)
 POST   /api/notifications              Ödeme bildirimi gönder (User)
-POST   /api/notifications/{id}/approve Bildirimi onayla, tutarı hesaba işle (Admin)
-POST   /api/notifications/{id}/reject  Bildirimi reddet (Admin)
+POST   /api/notifications/{id}/approve Bildirimi onayla, tutarı hesaba işle (Yönetici)
+POST   /api/notifications/{id}/reject  Bildirimi reddet (Yönetici)
 ```
 
 ---

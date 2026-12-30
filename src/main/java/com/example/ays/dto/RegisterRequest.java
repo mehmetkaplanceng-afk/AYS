@@ -23,5 +23,11 @@ public class RegisterRequest {
     @NotBlank
     private String password;
 
+    /** Katılmak istediği apartman; yönetici onaylayana kadar bilgi göremez. İlk kullanıcıda dikkate alınmaz. */
+    private Long buildingId;
+
+    @Size(max = 50)
+    private String apartmentNo;
+
     private String recaptchaToken;
 }

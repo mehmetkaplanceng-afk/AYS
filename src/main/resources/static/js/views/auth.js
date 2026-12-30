@@ -3,12 +3,17 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { icon, logo } from '../ui/icons.js';
 import { scene, street } from '../ui/art.js';
-import { field, showError, validate, valuesOf } from '../ui/forms.js';
+import { field, selectField, showError, validate, valuesOf } from '../ui/forms.js';
 import { setBusy } from '../ui/overlay.js';
 import { Recaptcha } from '../ui/recaptcha.js';
 
 const email = () => field({ name: 'email', label: 'E-posta adresi', type: 'email', attrs: html`maxlength="255" autocomplete="username"` });
 const newPassword = (name, hint) => field({ name, label: name === 'password' ? 'Şifre' : 'Yeni şifre', type: 'password', hint, attrs: html`minlength="8" maxlength="72" autocomplete="new-password"` });
+
+/** Apartman ve daire seçimi. İlk kayıtta apartman bulunmadığı için sorulmaz. */
+export const joinFields = buildings => buildings.length > 0 && html`
+    ${selectField({ name: 'buildingId', label: 'Apartman', options: buildings.map(b => [b.id, b.name]), value: buildings.length === 1 ? buildings[0].id : '', placeholder: 'Apartmanınızı seçin' })}
+    ${field({ name: 'apartmentNo', label: 'Daire', hint: 'Apartman yöneticisi onayladıktan sonra bilgileri görebilirsiniz.', attrs: html`maxlength="50" autocomplete="off" placeholder="Örn. Daire 12"` })}`;
 
 const FORMS = {
     giris: {
@@ -19,7 +24,7 @@ const FORMS = {
     },
     kayit: {
         title: 'Hesap oluşturun', submit: 'Hesap oluştur', captcha: true, endpoint: '/api/auth/register',
-        fields: () => html`${field({ name: 'fullName', label: 'Ad soyad', attrs: html`maxlength="255" autocomplete="name"` })}${email()}${newPassword('password', 'En az 8 karakter')}`,
+        fields: () => html`${field({ name: 'fullName', label: 'Ad soyad', attrs: html`maxlength="255" autocomplete="name"` })}${email()}${newPassword('password', 'En az 8 karakter')}${joinFields(store.config.buildings || [])}`,
         after: html`Hesabınız var mı? <a href="#giris">Giriş yapın</a>`
     },
     'sifremi-unuttum': {

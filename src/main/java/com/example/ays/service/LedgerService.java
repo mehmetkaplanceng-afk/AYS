@@ -30,8 +30,8 @@ public class LedgerService {
      * kilitli kalır; böylece aynı anda gelen işlemler birbirinin yazdığı bakiyeyi ezmez.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public BankTransaction recordTransaction(Long bankAccountId, TransactionType type, BigDecimal amount, String description) {
-        BankAccount account = bankAccountRepository.findWithLockById(bankAccountId)
+    public BankTransaction recordTransaction(Long buildingId, Long bankAccountId, TransactionType type, BigDecimal amount, String description) {
+        BankAccount account = bankAccountRepository.findWithLockByIdAndBuildingId(bankAccountId, buildingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + bankAccountId));
 
         if (type == TransactionType.EXPENSE) {
@@ -56,7 +56,8 @@ public class LedgerService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void reverse(BankTransaction transaction) {
         TransactionType opposite = transaction.getType() == TransactionType.INCOME ? TransactionType.EXPENSE : TransactionType.INCOME;
-        recordTransaction(transaction.getBankAccount().getId(), opposite, transaction.getAmount(),
+        recordTransaction(transaction.getBankAccount().getBuilding().getId(), transaction.getBankAccount().getId(), opposite,
+                transaction.getAmount(),
                 REVERSAL_PREFIX + transaction.getDescription());
     }
 }

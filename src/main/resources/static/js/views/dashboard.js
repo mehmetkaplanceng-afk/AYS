@@ -1,25 +1,27 @@
 import { html, setHtml, $ } from '../core/html.js';
-import { dueState, find, groupState, isAdmin, isOverdue, isPaid, isPending, lateDays, myUnit, store } from '../core/store.js';
+import { dueState, find, groupState, isManager, isOverdue, isPaid, isPending, lateDays, myUnit, store } from '../core/store.js';
 import { byText, date, daysBetween, fold, money, monthName, shiftMonth, sum, sumByCurrency, thisMonth, today } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { scene, windowArt } from '../ui/art.js';
-import { bindMonthPicker, categoryBars, groupByCategory, monthColumns, monthlyTotals, monthPicker, notReady, noticeBadge, pageHead, shareBar, STATES } from '../ui/parts.js';
+import { badge, bindMonthPicker, categoryBars, groupByCategory, monthColumns, monthlyTotals, monthPicker, notReady, noticeBadge, pageHead, shareBar, STATES } from '../ui/parts.js';
 import { accountIcon, balanceText, openAccount } from './accounts.js';
-import { collect, createDues, openDue, openGroup, setDuesFilter, showOverdue, unitGrid } from './dues.js';
+import { collect, createDues, createDuesForAll, openDue, openGroup, setDuesFilter, showOverdue, unitsOf, unitWindow } from './dues.js';
 import { comparison, createExpense, openExpense, showExpenses } from './expenses.js';
 import { openNotification, reportPayment, showPending } from './notifications.js';
 import { prefs } from '../core/store.js';
+import { isOpenRequest, openRequest } from './requests.js';
+import { openUser } from './users.js';
 import { go } from '../router.js';
 
 let month = thisMonth();
 
 export const dashboardView = {
-    lists: ['notifications', 'dues', 'expenses', 'accounts', 'users'],
-    residentLists: ['notifications', 'dues', 'expenses', 'me'],
+    lists: ['notifications', 'dues', 'expenses', 'accounts', 'users', 'units', 'requests'],
+    residentLists: ['notifications', 'dues', 'expenses', 'me', 'announcements'],
     mount(root) {
         let lit = false;
         const update = () => {
-            setHtml(root, isAdmin() ? adminPage(lit) : residentPage(lit));
+            setHtml(root, isManager() ? adminPage(lit) : residentPage(lit));
             lit ||= !!store.lists.dues;
         };
         bindMonthPicker(root, next => {
@@ -34,6 +36,8 @@ export const dashboardView = {
             else if (on('collect')) collect(find('dues', id('collect')));
             else if (on('due')) openDue(find('dues', id('due')));
             else if (on('notice')) openNotification(find('notifications', id('notice')));
+            else if (on('member')) openUser(find('users', id('member')));
+            else if (on('request')) openRequest(find('requests', id('request')));
             else if (on('expense')) openExpense(find('expenses', id('expense')));
             else if (on('account')) openAccount(find('accounts', id('account')));
             else if (on('unit')) openGroup(on('unit').dataset.unit, on('unit').dataset.cell);
@@ -45,7 +49,7 @@ export const dashboardView = {
 };
 
 const ACTIONS = {
-    dues: createDues, expense: createExpense, report: reportPayment, pending: showPending, overdue: showOverdue,
+    dues: createDues, allDues: createDuesForAll, expense: createExpense, report: reportPayment, pending: showPending, overdue: showOverdue,
     unpaid() {
         setDuesFilter({ status: 'unpaid' });
         go('aidatlar/tablo');
@@ -65,13 +69,13 @@ const more = (label, action) => html`<button type="button" class="link" data-do=
 function facadeStrip(lit) {
     const { dues } = store.lists;
     if (!dues) return html`<div class="strip">${notReady(dues, 3)}</div>`;
+    const units = unitsOf(dues);
     const inMonth = dues.filter(d => d.dueDate.startsWith(month));
     const paid = inMonth.filter(isPaid).length;
     return html`<div class="strip">
         <p class="strip-title"><strong>${monthName(month)}</strong><span>${inMonth.length ? `${inMonth.length} aidattan ${paid} tanesi ödendi` : dues.length ? 'Bu ay için aidat yok' : 'Henüz aidat eklenmedi'}</span></p>
-        ${dues.length > 0
-            ? html`<div class="strip-windows ${lit ? '' : 'lighting'}">${unitGrid(dues, month)}</div>`
-            : html`<button type="button" class="btn btn-on-deep" data-do="dues">İlk aidatı ekle</button>`}
+        ${units.length > 0 && html`<div class="strip-windows ${lit ? '' : 'lighting'}">${units.map(unitWindow(dues, month))}</div>`}
+        ${!dues.length && html`<button type="button" class="btn btn-on-deep" data-do="allDues">${units.length ? 'Bütün dairelere aidat ekle' : 'Daireleri ekle'}</button>`}
     </div>`;
 }
 
@@ -154,14 +158,22 @@ function todo(pending, unpaid) {
     const row = d => html`<li>
         <button type="button" data-due="${d.id}"><span><strong>${d.apartmentNo}</strong><small class="${isOverdue(d) ? 'is-bad' : ''}">${isOverdue(d) ? `${lateDays(d)} gün gecikti` : `Son ödeme ${date(d.dueDate, 'short')}`}</small></span><b>${money(d.kurus)}</b></button>
         <button type="button" class="btn btn-small" data-collect="${d.id}">Ödeme al</button></li>`;
+    const members = (store.lists.users || []).filter(u => !u.approved);
+    const requests = (store.lists.requests || []).filter(isOpenRequest);
     const items = [
+        ...members.slice(0, 3).map(u => html`<li>
+            <button type="button" data-member="${u.id}"><span><strong>${u.fullName}</strong><small>Apartmana katılmak istiyor. Yazdığı daire: ${u.apartmentNo}</small></span></button>
+            <button type="button" class="btn btn-small btn-primary" data-member="${u.id}">İncele</button></li>`),
+        ...requests.slice(0, 3).map(r => html`<li>
+            <button type="button" data-request="${r.id}"><span><strong>${r.title}</strong><small class="clip">${[r.senderName, r.apartmentNo].filter(Boolean).join(', ')}</small></span></button>
+            <button type="button" class="btn btn-small" data-request="${r.id}">Aç</button></li>`),
         ...pending.slice(0, 4).map(n => html`<li>
             <button type="button" data-notice="${n.id}"><span><strong>${n.user?.fullName}</strong><small class="clip">${n.description}</small></span><b>${money(n.kurus)}</b></button>
             <button type="button" class="btn btn-small btn-primary" data-notice="${n.id}">İncele</button></li>`),
         ...late.slice(0, 4).map(row), ...soon.slice(0, 3).map(row)
     ];
     return section('Sırada ne var', items.length ? html`<ul class="rows with-action">${items}</ul>`
-        : html`<div class="calm">${scene('building')}<p>Onay bekleyen bildirim, geciken veya 7 gün içinde dolacak aidat yok.</p></div>`);
+        : html`<div class="calm">${scene('building')}<p>Onay bekleyen bildirim, yeni talep, geciken veya 7 gün içinde dolacak aidat yok.</p></div>`);
 }
 
 // ================= Site sakini =================
@@ -169,7 +181,7 @@ function todo(pending, unpaid) {
 function ownYear(lit) {
     const { dues } = store.lists;
     const unit = myUnit();
-    if (!dues || unit === undefined) return html`<div class="strip">${notReady(store.lists.me === null ? null : dues, 3) || notReady(undefined, 3)}</div>`;
+    if (!dues) return html`<div class="strip">${notReady(dues, 3)}</div>`;
     const year = month.slice(0, 4);
     const inYear = dues.filter(d => d.dueDate.startsWith(year));
     return html`<div class="strip">
@@ -204,6 +216,9 @@ function residentPage(lit) {
             </div>
             ${ownYear(lit)}
         </section>
+        ${store.lists.announcements?.length > 0 && section('Duyurular', html`<ul class="rows">${store.lists.announcements.slice(0, 3).map(a => html`
+            <li><a href="#duyurular"><span><strong>${a.title}</strong><small class="clip">${a.body}</small></span>${a.unread && badge(['Yeni', 'info'])}<small>${date(a.createdAt, 'short')}</small></a></li>`)}</ul>`,
+            html`<a class="link" href="#duyurular">Tümü${icon('right')}</a>`)}
         ${section('Son bildirimlerim', wait || (notifications.length ? html`<ul class="rows">${notifications.slice(0, 5).map(n => html`
             <li><button type="button" data-notice="${n.id}"><span><strong>${n.description}</strong><small>${date(n.notificationDate, 'time')}</small></span>${noticeBadge(n.status)}<b>${money(n.kurus)}</b></button></li>`)}</ul>`
             : html`<p class="note">Bildirdiğiniz ödemeler ve sonuçları burada görünür.</p>`), notifications?.length > 5 && html`<a class="link" href="#bildirimler">Tümü${icon('right')}</a>`)}

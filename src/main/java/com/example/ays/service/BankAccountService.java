@@ -3,7 +3,6 @@ package com.example.ays.service;
 import com.example.ays.dto.AccountTransactionResponse;
 import com.example.ays.dto.BankAccountCreateRequest;
 import com.example.ays.dto.BankAccountUpdateRequest;
-import com.example.ays.entity.AppUser;
 import com.example.ays.entity.BankAccount;
 import com.example.ays.exception.ConflictException;
 import com.example.ays.exception.ResourceNotFoundException;
@@ -21,11 +20,10 @@ public class BankAccountService {
 
     private final BankAccountRepository bankAccountRepository;
     private final BankTransactionRepository bankTransactionRepository;
-    private final CurrentUserService currentUserService;
 
     @Transactional
-    public BankAccount create(BankAccountCreateRequest request, AppUser user) {
-        if (bankAccountRepository.existsByIban(request.getIban())) {
+    public BankAccount create(BankAccountCreateRequest request, BuildingAccess access) {
+        if (bankAccountRepository.existsByBuildingIdAndIban(access.building().getId(), request.getIban())) {
             throw new ConflictException("Bu IBAN ile kayıtlı bir hesap zaten var.");
         }
 
@@ -34,15 +32,16 @@ public class BankAccountService {
                 .iban(request.getIban())
                 .balance(request.getBalance())
                 .currency(request.getCurrency())
-                .owner(user)
+                .building(access.building())
+                .owner(access.user())
                 .build();
         return bankAccountRepository.save(bankAccount);
     }
 
     @Transactional
-    public BankAccount update(Long id, BankAccountUpdateRequest request) {
-        BankAccount bankAccount = findForUpdate(id);
-        if (bankAccountRepository.existsByIbanAndIdNot(request.getIban(), id)) {
+    public BankAccount update(BuildingAccess access, Long id, BankAccountUpdateRequest request) {
+        BankAccount bankAccount = findForUpdate(access, id);
+        if (bankAccountRepository.existsByBuildingIdAndIbanAndIdNot(access.building().getId(), request.getIban(), id)) {
             throw new ConflictException("Bu IBAN ile kayıtlı bir hesap zaten var.");
         }
         bankAccount.setAccountName(request.getAccountName());
@@ -51,8 +50,8 @@ public class BankAccountService {
     }
 
     @Transactional
-    public void delete(Long id) {
-        BankAccount bankAccount = findForUpdate(id);
+    public void delete(BuildingAccess access, Long id) {
+        BankAccount bankAccount = findForUpdate(access, id);
         if (bankTransactionRepository.existsByBankAccountId(id)) {
             throw new ConflictException("Hareket görmüş bir hesap silinemez; adını ve IBAN'ını düzenleyebilirsiniz.");
         }
@@ -60,30 +59,27 @@ public class BankAccountService {
     }
 
     @Transactional(readOnly = true)
-    public List<BankAccount> findAll(AppUser user) {
-        return currentUserService.isAdmin(user)
-                ? bankAccountRepository.findAll()
-                : bankAccountRepository.findAllByOwnerId(user.getId());
+    public List<BankAccount> findAll(BuildingAccess access) {
+        return bankAccountRepository.findAllByBuildingId(access.buildingId());
     }
 
     @Transactional(readOnly = true)
-    public BankAccount findById(Long id, AppUser user) {
-        return currentUserService.isAdmin(user)
-                ? bankAccountRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id))
-                : bankAccountRepository.findByIdAndOwnerId(id, user.getId()).orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id));
+    public BankAccount findById(BuildingAccess access, Long id) {
+        return bankAccountRepository.findByIdAndBuildingId(id, access.buildingId())
+                .orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id));
     }
 
     @Transactional(readOnly = true)
-    public List<AccountTransactionResponse> findTransactions(Long id, AppUser user) {
-        findById(id, user);
+    public List<AccountTransactionResponse> findTransactions(BuildingAccess access, Long id) {
+        findById(access, id);
         return bankTransactionRepository.findAllByBankAccountIdOrderByTransactionDateDescIdDesc(id).stream()
                 .map(t -> new AccountTransactionResponse(t.getId(), t.getType(), t.getAmount(), t.getDescription(),
                         t.getTransactionDate(), t.getDescription().startsWith(LedgerService.REVERSAL_PREFIX)))
                 .toList();
     }
 
-    private BankAccount findForUpdate(Long id) {
-        return bankAccountRepository.findWithLockById(id)
+    private BankAccount findForUpdate(BuildingAccess access, Long id) {
+        return bankAccountRepository.findWithLockByIdAndBuildingId(id, access.buildingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + id));
     }
 }

@@ -1,5 +1,8 @@
 package com.example.ays.repository;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
+import com.example.ays.entity.Building;
 import com.example.ays.entity.BankAccount;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,14 +13,21 @@ import java.util.Optional;
 
 public interface BankAccountRepository extends JpaRepository<BankAccount, Long> {
 
-    List<BankAccount> findAllByOwnerId(Long ownerId);
+    List<BankAccount> findAllByBuildingId(Long buildingId);
 
-    Optional<BankAccount> findByIdAndOwnerId(Long id, Long ownerId);
+    boolean existsByBuildingId(Long buildingId);
+
+    @Modifying
+    @Query("update BankAccount r set r.building = :building where r.building is null")
+    int moveToBuilding(Building building);
+
+
+    Optional<BankAccount> findByIdAndBuildingId(Long id, Long buildingId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<BankAccount> findWithLockById(Long id);
+    Optional<BankAccount> findWithLockByIdAndBuildingId(Long id, Long buildingId);
 
-    boolean existsByIban(String iban);
+    boolean existsByBuildingIdAndIban(Long buildingId, String iban);
 
-    boolean existsByIbanAndIdNot(String iban, Long id);
+    boolean existsByBuildingIdAndIbanAndIdNot(Long buildingId, String iban, Long id);
 }

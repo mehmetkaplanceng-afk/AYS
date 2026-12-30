@@ -2,7 +2,6 @@ package com.example.ays.service;
 
 import com.example.ays.dto.NotificationApproveRequest;
 import com.example.ays.dto.PaymentNotificationCreateRequest;
-import com.example.ays.entity.AppUser;
 import com.example.ays.entity.PaymentNotification;
 import com.example.ays.enums.TransactionType;
 import com.example.ays.exception.ConflictException;
@@ -24,14 +23,14 @@ public class PaymentNotificationService {
     private static final String REJECTED = "Reddedildi";
 
     private final PaymentNotificationRepository paymentNotificationRepository;
-    private final CurrentUserService currentUserService;
     private final DuesService duesService;
     private final LedgerService ledgerService;
 
     @Transactional
-    public PaymentNotification create(PaymentNotificationCreateRequest request, AppUser user) {
+    public PaymentNotification create(PaymentNotificationCreateRequest request, BuildingAccess access) {
         PaymentNotification notification = PaymentNotification.builder()
-                .user(user)
+                .building(access.building())
+                .user(access.user())
                 .amount(request.getAmount())
                 .description(request.getDescription())
                 .notificationDate(LocalDateTime.now())
@@ -42,14 +41,14 @@ public class PaymentNotificationService {
 
     /** Bildirilen tutarı hesaba işler; aidat seçildiyse o aidatları ödendi yapar. */
     @Transactional
-    public PaymentNotification approve(Long id, NotificationApproveRequest request) {
-        PaymentNotification notification = findPendingForUpdate(id);
+    public PaymentNotification approve(BuildingAccess access, Long id, NotificationApproveRequest request) {
+        PaymentNotification notification = findPendingForUpdate(access, id);
 
         if (request.getDuesIds().isEmpty()) {
-            ledgerService.recordTransaction(request.getBankAccountId(), TransactionType.INCOME, notification.getAmount(),
+            ledgerService.recordTransaction(access.buildingId(), request.getBankAccountId(), TransactionType.INCOME, notification.getAmount(),
                     "Ödeme bildirimi - " + notification.getUser().getFullName() + ": " + notification.getDescription());
         } else {
-            duesService.payTogether(notification.getAmount(), request.getDuesIds(), request.getBankAccountId());
+            duesService.payTogether(access, notification.getAmount(), request.getDuesIds(), request.getBankAccountId());
         }
 
         notification.setStatus(APPROVED);
@@ -57,22 +56,22 @@ public class PaymentNotificationService {
     }
 
     @Transactional
-    public PaymentNotification reject(Long id) {
-        PaymentNotification notification = findPendingForUpdate(id);
+    public PaymentNotification reject(BuildingAccess access, Long id) {
+        PaymentNotification notification = findPendingForUpdate(access, id);
         notification.setStatus(REJECTED);
         return paymentNotificationRepository.save(notification);
     }
 
     @Transactional(readOnly = true)
-    public List<PaymentNotification> findAll(AppUser user) {
-        if (currentUserService.isAdmin(user)) {
-            return paymentNotificationRepository.findAllByOrderByNotificationDateDesc();
+    public List<PaymentNotification> findAll(BuildingAccess access) {
+        if (access.isManager()) {
+            return paymentNotificationRepository.findAllByBuildingIdOrderByNotificationDateDesc(access.buildingId());
         }
-        return paymentNotificationRepository.findAllByUserIdOrderByNotificationDateDesc(user.getId());
+        return paymentNotificationRepository.findAllByBuildingIdAndUserIdOrderByNotificationDateDesc(access.buildingId(), access.user().getId());
     }
 
-    private PaymentNotification findPendingForUpdate(Long id) {
-        PaymentNotification notification = paymentNotificationRepository.findWithLockById(id)
+    private PaymentNotification findPendingForUpdate(BuildingAccess access, Long id) {
+        PaymentNotification notification = paymentNotificationRepository.findWithLockByIdAndBuildingId(id, access.buildingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Bildirim bulunamadı: " + id));
         if (!PENDING.equals(notification.getStatus())) {
             throw new ConflictException("Bu bildirim daha önce sonuçlandırılmış.");

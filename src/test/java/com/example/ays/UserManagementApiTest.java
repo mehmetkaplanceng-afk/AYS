@@ -23,7 +23,7 @@ class UserManagementApiTest extends ApiTestSupport {
 
     @Test
     void lastAdminCannotBeDemoted() {
-        assertThat(changeRole(admin, userId("yonetici@example.test"), "USER").status()).isEqualTo(409);
+        assertThat(changeRole(admin, userId("yonetici@example.test"), "RESIDENT").status()).isEqualTo(409);
 
         assertThat(get("/api/bank-accounts", admin).status()).isEqualTo(200);
     }
@@ -36,8 +36,8 @@ class UserManagementApiTest extends ApiTestSupport {
         String secondAdmin = login("sakin@example.test", PASSWORD).read("$.token");
 
         inParallel(List.of(
-                () -> changeRole(admin, second, "USER"),
-                () -> changeRole(secondAdmin, first, "USER")));
+                () -> changeRole(admin, second, "RESIDENT"),
+                () -> changeRole(secondAdmin, first, "RESIDENT")));
 
         assertThat(users.findAll()).filteredOn(user -> user.getRole() == UserRole.ADMIN).hasSize(1);
     }
@@ -74,10 +74,6 @@ class UserManagementApiTest extends ApiTestSupport {
         assertThat(list.body()).doesNotContain("passwordHash", "$2a$");
         assertThat(get("/api/users", resident).status()).isEqualTo(403);
         assertThat(changeRole(resident, userId("sakin@example.test"), "ADMIN").status()).isEqualTo(403);
-    }
-
-    private long userId(String email) {
-        return users.findByEmail(email).orElseThrow().getId();
     }
 
     private Response changeRole(String token, long userId, String role) {

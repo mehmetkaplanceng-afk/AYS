@@ -1,5 +1,6 @@
 package com.example.ays.controller;
 
+import com.example.ays.service.BuildingService;
 import com.example.ays.config.SessionCookieFilter;
 import com.example.ays.dto.AuthConfigResponse;
 import com.example.ays.dto.AuthResponse;
@@ -38,23 +39,26 @@ public class AuthController {
     private final CurrentUserService currentUserService;
     private final PasswordResetService passwordResetService;
     private final SettingsService settingsService;
+    private final BuildingService buildingService;
     private final Duration sessionMaxAge;
 
     public AuthController(AuthService authService,
                           CurrentUserService currentUserService,
                           PasswordResetService passwordResetService,
                           SettingsService settingsService,
+                          BuildingService buildingService,
                           @Value("${ays.session.max-age}") Duration sessionMaxAge) {
         this.authService = authService;
         this.currentUserService = currentUserService;
         this.passwordResetService = passwordResetService;
         this.settingsService = settingsService;
+        this.buildingService = buildingService;
         this.sessionMaxAge = sessionMaxAge;
     }
 
     @GetMapping("/config")
     public AuthConfigResponse config() {
-        return new AuthConfigResponse(settingsService.activeRecaptchaSiteKey(), passwordResetService.isEnabled());
+        return new AuthConfigResponse(settingsService.activeRecaptchaSiteKey(), passwordResetService.isEnabled(), buildingService.options());
     }
 
     @PostMapping("/register")

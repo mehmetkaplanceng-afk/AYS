@@ -1,5 +1,5 @@
 import { html, setHtml, $, $$, debounce } from '../core/html.js';
-import { dueState, find, isAdmin, isFresh, isPaid, isPending, load, mutate, myUnit, store } from '../core/store.js';
+import { dueState, find, isManager, isFresh, isPaid, isPending, load, mutate, myUnit, store } from '../core/store.js';
 import { byText, date, fold, money, monthName, monthOf, sum, thisMonth } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { empty } from '../ui/art.js';
@@ -16,47 +16,47 @@ const TABS = [['Bekliyor', 'Bekleyenler'], ['Onaylandı', 'Onaylananlar'], ['Red
 const senderOf = n => n.user?.fullName || 'Bilinmeyen kullanıcı';
 
 export const notificationsView = {
-    lists: ['notifications', 'dues', 'accounts'],
+    lists: ['notifications', 'dues', 'accounts', 'users'],
     residentLists: ['notifications'],
     mount(root) {
-        tab ??= isAdmin() ? 'Bekliyor' : 'all';
+        tab ??= isManager() ? 'Bekliyor' : 'all';
         setHtml(root, html`
             ${pageHead({
-                title: isAdmin() ? 'Ödeme bildirimleri' : 'Ödemelerim',
-                text: isAdmin() ? 'Bildirimler sakinlerin beyanıdır. Onaylamadan önce paranın hesaba girdiğini kontrol edin.' : 'Bildirdiğiniz ödemeler ve yönetimin yanıtı.',
-                actions: isAdmin()
+                title: isManager() ? 'Ödeme bildirimleri' : 'Ödemelerim',
+                text: isManager() ? 'Bildirimler sakinlerin beyanıdır. Onaylamadan önce paranın hesaba girdiğini kontrol edin.' : 'Bildirdiğiniz ödemeler ve yönetimin yanıtı.',
+                actions: isManager()
                     ? html`<a class="btn" href="#raporlar/bildirimler">${icon('print')}<span>Yazdır</span></a>`
                     : html`<button type="button" class="btn btn-primary" data-new>${icon('plus')}<span>Ödeme bildir</span></button>`
             })}
             <div class="toolbar"><div data-tabs></div>
-                <label class="search push">${icon('search')}<input type="search" placeholder="${isAdmin() ? 'Kişi veya açıklama ara' : 'Açıklama ara'}" aria-label="Bildirimlerde ara" value="${query}"></label></div>
+                <label class="search push">${icon('search')}<input type="search" placeholder="${isManager() ? 'Kişi veya açıklama ara' : 'Açıklama ara'}" aria-label="Bildirimlerde ara" value="${query}"></label></div>
             <div data-table></div>`);
         const table = new Table($('[data-table]', root), {
             id: 'notifications', unit: 'bildirim',
             columns: [
-                ...(isAdmin() ? [{ key: 'sender', label: 'Gönderen', cell: n => html`<strong>${senderOf(n)}</strong><small>${n.user?.email}</small>`, sort: senderOf, main: true }] : []),
-                { key: 'text', label: 'Açıklama', cell: n => html`<span class="clip">${n.description}</span>`, main: !isAdmin(), optional: isAdmin() },
+                ...(isManager() ? [{ key: 'sender', label: 'Gönderen', cell: n => html`<strong>${senderOf(n)}</strong><small>${n.user?.email}</small>`, sort: senderOf, main: true }] : []),
+                { key: 'text', label: 'Açıklama', cell: n => html`<span class="clip">${n.description}</span>`, main: !isManager(), optional: isManager() },
                 { key: 'date', label: 'Bildirim tarihi', cell: n => date(n.notificationDate, 'time'), sort: n => n.notificationDate },
                 { key: 'status', label: 'Durum', cell: n => noticeBadge(n.status), sort: n => n.status },
                 { key: 'amount', label: 'Bildirilen tutar', cell: n => money(n.kurus), sort: n => n.kurus, align: 'end', foot: rows => money(sum(rows)) }
             ],
-            onRow: openNotification, rowLabel: n => `${isAdmin() ? senderOf(n) : n.description} bildirimini aç`,
+            onRow: openNotification, rowLabel: n => `${isManager() ? senderOf(n) : n.description} bildirimini aç`,
             rowClass: n => isFresh('notifications', n.id) ? 'fresh' : ''
         });
         const update = (resetPage = false) => {
             const list = store.lists.notifications;
             const wait = notReady(list);
             if (wait) return setHtml($('[data-table]', root), wait);
-            const matches = n => fold(`${isAdmin() ? senderOf(n) : ''} ${n.description}`).includes(fold(query));
+            const matches = n => fold(`${isManager() ? senderOf(n) : ''} ${n.description}`).includes(fold(query));
             setHtml($('[data-tabs]', root), segments('tab', TABS.map(([id, label]) =>
                 [id, label, list.filter(n => matches(n) && (id === 'all' || n.status === id)).length]), tab, 'Bildirim durumu'));
             table.update(list.filter(n => matches(n) && (tab === 'all' || n.status === tab)), {
                 resetPage,
                 emptyState: query ? empty({ art: 'search', title: 'Eşleşen bildirim yok', text: 'Aramayı değiştirin veya başka bir sekmeye geçin.' })
-                    : !list.length ? (isAdmin()
+                    : !list.length ? (isManager()
                         ? empty({ art: 'letter', title: 'Henüz bildirim yok', text: 'Sakinler ödeme bildirdiğinde burada görünür.' })
                         : empty({ art: 'letter', title: 'Henüz ödeme bildirmediniz', text: 'Aidatınızı yatırdıktan sonra tutarı ve hangi ayın ödemesi olduğunu yönetime iletin.', action: html`<button type="button" class="btn btn-primary" data-new>Ödeme bildir</button>` }))
-                        : empty({ art: 'letter', title: tab === 'Bekliyor' ? 'Bekleyen bildirim yok' : 'Bu sekmede bildirim yok', text: tab === 'Bekliyor' && isAdmin() ? 'Bütün ödeme bildirimleri sonuçlandı.' : '' })
+                        : empty({ art: 'letter', title: tab === 'Bekliyor' ? 'Bekleyen bildirim yok' : 'Bu sekmede bildirim yok', text: tab === 'Bekliyor' && isManager() ? 'Bütün ödeme bildirimleri sonuçlandı.' : '' })
             });
         };
         root.addEventListener('click', event => {
@@ -85,13 +85,13 @@ export const showPending = () => {
 export function openNotification(shown, rows = []) {
     // Liste bu sırada yenilenmiş olabilir; her zaman güncel kayıt açılır
     const notification = find('notifications', shown.id) || shown;
-    if (isAdmin() && isPending(notification)) return review(notification, rows);
+    if (isManager() && isPending(notification)) return review(notification, rows);
     const index = rows.findIndex(n => n.id === notification.id);
     const step = offset => index >= 0 && rows[index + offset] ? () => openNotification(rows[index + offset], rows) : null;
     const done = !isPending(notification);
     const approved = notification.status === 'Onaylandı';
     openPanel({
-        title: isAdmin() ? senderOf(notification) : 'Ödeme bildirimi', eyebrow: date(notification.notificationDate, 'time'), prev: step(-1), next: step(1),
+        title: isManager() ? senderOf(notification) : 'Ödeme bildirimi', eyebrow: date(notification.notificationDate, 'time'), prev: step(-1), next: step(1),
         body: html`
             <div class="figure"><strong>${money(notification.kurus)}</strong>${noticeBadge(notification.status)}</div>
             <blockquote class="quote">${notification.description}</blockquote>
@@ -110,7 +110,8 @@ function review(notification, rows) {
     const index = rows.findIndex(n => n.id === notification.id);
     const step = offset => index >= 0 && rows[index + offset] ? () => openNotification(rows[index + offset], rows) : null;
     // Gönderenin kendi dairesi ve bildirilen tutara eşit aidatlar üstte görünür
-    const own = d => !!notification.user?.apartmentNo && fold(d.apartmentNo) === fold(notification.user.apartmentNo);
+    const home = find('users', notification.user?.id)?.apartmentNo;
+    const own = d => !!home && fold(d.apartmentNo) === fold(home);
     const unpaid = (store.lists.dues || []).filter(d => !isPaid(d))
         .sort((a, b) => own(b) - own(a) || (b.kurus === notification.kurus) - (a.kurus === notification.kurus) || byText(a.dueDate, b.dueDate) || byText(a.apartmentNo, b.apartmentNo));
     const months = [...new Set(unpaid.map(d => monthOf(d.dueDate)))].sort();

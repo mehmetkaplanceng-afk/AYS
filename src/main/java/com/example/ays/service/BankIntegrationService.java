@@ -14,8 +14,9 @@ public class BankIntegrationService {
     private final LedgerService ledgerService;
 
     @Transactional
-    public BankAccount topUp(BankTopUpRequest request) {
+    public BankAccount topUp(BuildingAccess access, BankTopUpRequest request) {
         return ledgerService.recordTransaction(
+                access.buildingId(),
                 request.getBankAccountId(),
                 TransactionType.INCOME,
                 request.getAmount(),

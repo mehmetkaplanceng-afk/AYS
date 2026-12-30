@@ -1,7 +1,6 @@
 package com.example.ays.service;
 
 import com.example.ays.dto.ExpenseCreateRequest;
-import com.example.ays.entity.AppUser;
 import com.example.ays.entity.BankTransaction;
 import com.example.ays.entity.Expense;
 import com.example.ays.enums.TransactionType;
@@ -21,14 +20,14 @@ public class ExpenseService {
     private final LedgerService ledgerService;
 
     @Transactional(readOnly = true)
-    public List<Expense> findAll(AppUser user) {
-        return expenseRepository.findAll();
+    public List<Expense> findAll(BuildingAccess access) {
+        return expenseRepository.findAllByBuildingId(access.buildingId());
     }
 
     @Transactional
-    public Expense createExpense(ExpenseCreateRequest request, AppUser user) {
+    public Expense createExpense(ExpenseCreateRequest request, BuildingAccess access) {
         BankTransaction transaction = ledgerService.recordTransaction(
-                request.getBankAccountId(), TransactionType.EXPENSE, request.getAmount(), request.getDescription());
+                access.buildingId(), request.getBankAccountId(), TransactionType.EXPENSE, request.getAmount(), request.getDescription());
 
         return expenseRepository.save(Expense.builder()
                 .category(request.getCategory())
@@ -36,14 +35,15 @@ public class ExpenseService {
                 .expenseDate(request.getExpenseDate())
                 .description(request.getDescription())
                 .bankTransaction(transaction)
-                .owner(user)
+                .building(access.building())
+                .owner(access.user())
                 .build());
     }
 
     /** Gider silinince tutarı hesaba geri eklenir. */
     @Transactional
-    public void delete(Long id) {
-        Expense expense = expenseRepository.findWithLockById(id)
+    public void delete(BuildingAccess access, Long id) {
+        Expense expense = expenseRepository.findWithLockByIdAndBuildingId(id, access.buildingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Gider bulunamadı: " + id));
         ledgerService.reverse(expense.getBankTransaction());
         expenseRepository.delete(expense);

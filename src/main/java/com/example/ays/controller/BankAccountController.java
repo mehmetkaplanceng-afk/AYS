@@ -3,10 +3,9 @@ package com.example.ays.controller;
 import com.example.ays.dto.AccountTransactionResponse;
 import com.example.ays.dto.BankAccountCreateRequest;
 import com.example.ays.dto.BankAccountUpdateRequest;
-import com.example.ays.entity.AppUser;
 import com.example.ays.entity.BankAccount;
 import com.example.ays.service.BankAccountService;
-import com.example.ays.service.CurrentUserService;
+import com.example.ays.service.BuildingAccess;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,53 +27,42 @@ import java.util.List;
 public class BankAccountController {
 
     private final BankAccountService bankAccountService;
-    private final CurrentUserService currentUserService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BankAccount create(@RequestHeader("Authorization") String authorization,
-                              @Valid @RequestBody BankAccountCreateRequest request) {
-        AppUser user = currentUserService.fromAuthorization(authorization);
-        currentUserService.requireAdmin(user);
-        return bankAccountService.create(request, user);
+    public BankAccount create(BuildingAccess access, @Valid @RequestBody BankAccountCreateRequest request) {
+        access.requireManager();
+        return bankAccountService.create(request, access);
     }
 
     @GetMapping
-    public List<BankAccount> findAll(@RequestHeader("Authorization") String authorization) {
-        AppUser user = currentUserService.fromAuthorization(authorization);
-        currentUserService.requireAdmin(user);
-        return bankAccountService.findAll(user);
+    public List<BankAccount> findAll(BuildingAccess access) {
+        access.requireManager();
+        return bankAccountService.findAll(access);
     }
 
     @GetMapping("/{id}")
-    public BankAccount findById(@RequestHeader("Authorization") String authorization, @PathVariable Long id) {
-        AppUser user = currentUserService.fromAuthorization(authorization);
-        currentUserService.requireAdmin(user);
-        return bankAccountService.findById(id, user);
+    public BankAccount findById(BuildingAccess access, @PathVariable Long id) {
+        access.requireManager();
+        return bankAccountService.findById(access, id);
     }
 
     @GetMapping("/{id}/transactions")
-    public List<AccountTransactionResponse> findTransactions(@RequestHeader("Authorization") String authorization,
-                                                             @PathVariable Long id) {
-        AppUser user = currentUserService.fromAuthorization(authorization);
-        currentUserService.requireAdmin(user);
-        return bankAccountService.findTransactions(id, user);
+    public List<AccountTransactionResponse> findTransactions(BuildingAccess access, @PathVariable Long id) {
+        access.requireManager();
+        return bankAccountService.findTransactions(access, id);
     }
 
     @PutMapping("/{id}")
-    public BankAccount update(@RequestHeader("Authorization") String authorization,
-                              @PathVariable Long id,
-                              @Valid @RequestBody BankAccountUpdateRequest request) {
-        AppUser user = currentUserService.fromAuthorization(authorization);
-        currentUserService.requireAdmin(user);
-        return bankAccountService.update(id, request);
+    public BankAccount update(BuildingAccess access, @PathVariable Long id, @Valid @RequestBody BankAccountUpdateRequest request) {
+        access.requireManager();
+        return bankAccountService.update(access, id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@RequestHeader("Authorization") String authorization, @PathVariable Long id) {
-        AppUser user = currentUserService.fromAuthorization(authorization);
-        currentUserService.requireAdmin(user);
-        bankAccountService.delete(id);
+    public void delete(BuildingAccess access, @PathVariable Long id) {
+        access.requireManager();
+        bankAccountService.delete(access, id);
     }
 }

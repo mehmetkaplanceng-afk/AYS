@@ -43,6 +43,7 @@ public class AppUser {
     @Column(nullable = false)
     private UserRole role;
 
-    /** Yöneticinin atadığı daire; aidatlardaki daire adıyla eşleşir. Atanmadıysa boştur. */
+    /** Tek apartmanlı sürümden kalan daire; {@code BuildingUpgrade} bunu {@link Membership} kaydına taşır. */
+    @JsonIgnore
     private String apartmentNo;
 }

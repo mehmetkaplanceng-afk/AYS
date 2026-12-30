@@ -1,6 +1,6 @@
 import { html, setHtml, $, $$ } from '../core/html.js';
 import { api } from '../core/api.js';
-import { isAdmin, load, mutate, prefs, setPref, store } from '../core/store.js';
+import { isChief, isManager, load, mutate, prefs, setPref, store } from '../core/store.js';
 import { icon } from '../ui/icons.js';
 import { ask, setBusy, toast } from '../ui/overlay.js';
 import { field, openForm, showError, validate, valuesOf } from '../ui/forms.js';
@@ -11,13 +11,12 @@ import { avatar } from './users.js';
 const link = (href, text) => html`<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
 
 export const settingsView = {
-    lists: ['settings'],
-    residentLists: [],
+    get lists() { return isChief() ? ['settings'] : []; },
     mount(root, sub) {
-        const tab = isAdmin() && ['eposta', 'robot'].includes(sub) ? sub : 'kisisel';
+        const tab = isChief() && ['eposta', 'robot'].includes(sub) ? sub : 'kisisel';
         setHtml(root, html`
-            ${pageHead({ title: isAdmin() ? 'Ayarlar' : 'Hesabım' })}
-            ${isAdmin() && html`<div class="tabs" role="group" aria-label="Ayar grubu">
+            ${pageHead({ title: isManager() ? 'Ayarlar' : 'Hesabım' })}
+            ${isChief() && html`<div class="tabs" role="group" aria-label="Ayar grubu">
                 ${[['kisisel', 'Kişisel', 'user'], ['eposta', 'E-posta gönderimi', 'mail'], ['robot', 'Robot doğrulaması', 'shield']].map(([id, label, name]) => html`
                     <a href="#ayarlar/${id}" ${tab === id ? 'aria-current=page' : ''}>${icon(name)}${label}</a>`)}</div>`}
             <div data-tab></div>`);
@@ -47,7 +46,7 @@ function mountPersonal(box) {
     const { fullName, email } = store.user;
     const update = () => setHtml(box, html`
         <section class="settings-group"><h2 class="section-title">Hesap</h2>
-            <div class="setting"><span class="person">${avatar(fullName || email)}<span><strong>${fullName}</strong><small>${email}</small></span></span>${badge([isAdmin() ? 'Yönetici' : 'Site sakini', 'plain'])}</div>
+            <div class="setting"><span class="person">${avatar(fullName || email)}<span><strong>${fullName}</strong><small>${email}</small></span></span>${badge([isChief() ? 'Genel yönetici' : isManager() ? 'Yönetici' : 'Site sakini', 'plain'])}</div>
             <div class="setting"><span>Şifre<small>Değiştirdiğinizde diğer cihazlardaki oturumlarınız kapanır.</small></span><button type="button" class="btn" data-password>${icon('key')}<span>Şifremi değiştir</span></button></div>
         </section>
         <section class="settings-group"><h2 class="section-title">Görünüm</h2>

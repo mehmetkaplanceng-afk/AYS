@@ -1,5 +1,6 @@
 package com.example.ays.entity;
 
+import jakarta.persistence.FetchType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -20,7 +22,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "bank_accounts")
+@Table(name = "bank_accounts", uniqueConstraints = @UniqueConstraint(columnNames = {"building_id", "iban"}))
 @Getter
 @Setter
 @Builder
@@ -32,10 +34,17 @@ public class BankAccount {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Tek apartmanlı sürümden kalan kayıtlarda, {@code BuildingUpgrade} çalışana kadar boştur. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "building_id")
+    @JsonIgnore
+    private Building building;
+
     @Column(nullable = false)
     private String accountName;
 
-    @Column(nullable = false, unique = true)
+    /** IBAN veya kasa numarası; yalnızca aynı apartman içinde tektir. */
+    @Column(nullable = false)
     private String iban;
 
     @Column(nullable = false, precision = 19, scale = 2)

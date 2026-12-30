@@ -15,6 +15,8 @@ export function field({ name, label, type = 'text', value = '', hint = '', requi
         : type === 'money'
             ? html`<span class="input-wrap"><input id="${id}" name="${name}" type="text" inputmode="decimal" autocomplete="off" data-money
                 placeholder="0,00" value="${value}" aria-describedby="${id}-hint ${id}-error" ${required ? 'required' : ''} ${attrs}><span class="input-unit">₺</span></span>`
+            : type === 'textarea'
+                ? html`<textarea id="${id}" name="${name}" rows="5" aria-describedby="${id}-hint ${id}-error" ${required ? 'required' : ''} ${attrs}>${value}</textarea>`
             : html`<input id="${id}" name="${name}" type="${type}" value="${value}" aria-describedby="${id}-hint ${id}-error" ${required ? 'required' : ''} ${attrs}>`;
     return html`
         <div class="field">
@@ -24,6 +26,17 @@ export function field({ name, label, type = 'text', value = '', hint = '', requi
             <p class="field-error" id="${id}-error"></p>
         </div>`;
 }
+
+/** İşaretlenirse valuesOf sonucunda 'on' olur. */
+export const checkField = ({ name, label, hint, checked = false }) => html`
+    <label class="check"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}><span>${label}${hint && html`<small>${hint}</small>`}</span></label>`;
+
+/** options: [değer, etiket] */
+export const selectField = ({ name, label, options, value = '', placeholder }) => html`
+    <div class="field"><label for="f-${name}">${label}</label>
+        <select id="f-${name}" name="${name}" required aria-describedby="f-${name}-error">${placeholder && html`<option value="">${placeholder}</option>`}
+            ${options.map(([key, text]) => html`<option value="${key}" ${String(key) === String(value) ? 'selected' : ''}>${text}</option>`)}</select>
+        <p class="field-error" id="f-${name}-error"></p></div>`;
 
 /** Aidat ve giderler TL tutulur; döviz hesabına kur olmadan işlenmemeleri için o hesaplar seçilemez. */
 export const isTry = account => currencyOf(account.currency) === 'TRY';

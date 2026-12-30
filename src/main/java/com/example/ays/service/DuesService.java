@@ -1,8 +1,17 @@
 package com.example.ays.service;
 
+import java.time.YearMonth;
+import java.time.LocalDate;
+import java.util.stream.IntStream;
+import java.util.stream.Collectors;
+import java.util.Set;
+import com.example.ays.dto.DuesBulkResponse;
+import com.example.ays.dto.DuesBulkRequest;
+import com.example.ays.repository.BuildingRepository;
+import com.example.ays.repository.ApartmentRepository;
+import com.example.ays.entity.Apartment;
 import com.example.ays.dto.DuesCreateRequest;
 import com.example.ays.dto.DuesPayRequest;
-import com.example.ays.entity.AppUser;
 import com.example.ays.entity.Dues;
 import com.example.ays.enums.PaymentStatus;
 import com.example.ays.enums.TransactionType;
@@ -25,42 +34,61 @@ public class DuesService {
 
     private final DuesRepository duesRepository;
     private final LedgerService ledgerService;
-    private final CurrentUserService currentUserService;
+    private final ApartmentService apartmentService;
+    private final ApartmentRepository apartmentRepository;
+    private final BuildingRepository buildingRepository;
 
     /** Yönetici bütün aidatları, sakin yalnızca kendi dairesininkileri görür. Dairesi atanmamış sakine boş liste döner. */
     @Transactional(readOnly = true)
-    public List<Dues> findAll(AppUser user) {
-        List<Dues> all = duesRepository.findAll();
-        if (currentUserService.isAdmin(user)) {
-            return all;
-        }
-        if (user.getApartmentNo() == null) {
-            return List.of();
-        }
-        String own = apartmentKey(user.getApartmentNo());
-        return all.stream().filter(dues -> own.equals(apartmentKey(dues.getApartmentNo()))).toList();
-    }
-
-    /** Arayüzdeki gibi yalnızca büyük-küçük harfi ve kenar boşluğu farklı yazımlar aynı daire sayılır. */
-    private static String apartmentKey(String apartmentNo) {
-        return apartmentNo.trim().toLowerCase(TURKISH);
+    public List<Dues> findAll(BuildingAccess access) {
+        List<Dues> all = duesRepository.findAllByBuildingId(access.buildingId());
+        return access.isManager() ? all : all.stream()
+                .filter(dues -> ApartmentService.same(dues.getApartmentNo(), access.apartmentNo())).toList();
     }
 
     @Transactional
-    public Dues create(DuesCreateRequest request, AppUser user) {
-        Dues dues = Dues.builder()
-                .apartmentNo(request.getApartmentNo())
-                .amount(request.getAmount())
-                .dueDate(request.getDueDate())
+    public Dues create(DuesCreateRequest request, BuildingAccess access) {
+        String apartmentNo = apartmentService.register(access.buildingId(), request.getApartmentNo());
+        return duesRepository.save(newDues(access, apartmentNo, request.getAmount(), request.getDueDate()));
+    }
+
+    /** Bütün dairelere aidat ekler; o ay için zaten aidatı olan daireyi atlar, böylece tekrarlanınca çift kayıt oluşmaz. */
+    @Transactional
+    public DuesBulkResponse createForAll(DuesBulkRequest request, BuildingAccess access) {
+        buildingRepository.findWithLockById(access.buildingId());
+        List<Apartment> apartments = apartmentRepository.findAllByBuildingId(access.buildingId());
+        if (apartments.isEmpty()) {
+            throw new IllegalArgumentException("Önce apartmanın dairelerini ekleyin.");
+        }
+        Set<String> existing = duesRepository.findAllByBuildingId(access.buildingId()).stream()
+                .map(dues -> monthKey(dues.getApartmentNo(), dues.getDueDate())).collect(Collectors.toSet());
+        List<Dues> created = IntStream.range(0, request.getMonths()).mapToObj(request.getDueDate()::plusMonths)
+                .flatMap(dueDate -> apartments.stream()
+                        .filter(apartment -> existing.add(monthKey(apartment.getName(), dueDate)))
+                        .map(apartment -> newDues(access, apartment.getName(), request.getAmount(), dueDate)))
+                .toList();
+        duesRepository.saveAll(created);
+        return new DuesBulkResponse(created.size(), apartments.size() * request.getMonths() - created.size());
+    }
+
+    private static String monthKey(String apartmentNo, LocalDate dueDate) {
+        return YearMonth.from(dueDate) + " " + ApartmentService.key(apartmentNo);
+    }
+
+    private static Dues newDues(BuildingAccess access, String apartmentNo, BigDecimal amount, LocalDate dueDate) {
+        return Dues.builder()
+                .building(access.building())
+                .apartmentNo(apartmentNo)
+                .amount(amount)
+                .dueDate(dueDate)
                 .status(PaymentStatus.UNPAID)
-                .owner(user)
+                .owner(access.user())
                 .build();
-        return duesRepository.save(dues);
     }
 
     @Transactional
-    public Dues payDues(Long duesId, DuesPayRequest request) {
-        Dues dues = findForUpdate(duesId);
+    public Dues payDues(BuildingAccess access, Long duesId, DuesPayRequest request) {
+        Dues dues = findForUpdate(access, duesId);
         if (dues.getStatus() == PaymentStatus.PAID) {
             return dues;
         }
@@ -69,9 +97,9 @@ public class DuesService {
 
     /** Tek bir ödemeyle birden fazla aidatı kapatır; aidatların toplamı ödenen tutara eşit olmalıdır. */
     @Transactional
-    public void payTogether(BigDecimal paidAmount, List<Long> duesIds, Long bankAccountId) {
+    public void payTogether(BuildingAccess access, BigDecimal paidAmount, List<Long> duesIds, Long bankAccountId) {
         // Kilitler hep aynı sırayla alınır; aksi halde eş zamanlı iki onay birbirini kilitleyebilir.
-        List<Dues> selected = duesIds.stream().distinct().sorted().map(this::findForUpdate).toList();
+        List<Dues> selected = duesIds.stream().distinct().sorted().map(id -> findForUpdate(access, id)).toList();
 
         for (Dues dues : selected) {
             if (dues.getStatus() == PaymentStatus.PAID) {
@@ -90,8 +118,8 @@ public class DuesService {
 
     /** Ödenmiş bir aidat silinirse tahsil edilen tutar hesaptan geri düşülür. */
     @Transactional
-    public void delete(Long id) {
-        Dues dues = findForUpdate(id);
+    public void delete(BuildingAccess access, Long id) {
+        Dues dues = findForUpdate(access, id);
         if (dues.getStatus() == PaymentStatus.PAID) {
             ledgerService.reverse(dues.getBankTransaction());
         }
@@ -100,13 +128,13 @@ public class DuesService {
 
     private Dues markAsPaid(Dues dues, Long bankAccountId) {
         dues.setBankTransaction(ledgerService.recordTransaction(
-                bankAccountId, TransactionType.INCOME, dues.getAmount(), "Aidat ödemesi - Daire: " + dues.getApartmentNo()));
+                dues.getBuilding().getId(), bankAccountId, TransactionType.INCOME, dues.getAmount(), "Aidat ödemesi - Daire: " + dues.getApartmentNo()));
         dues.setStatus(PaymentStatus.PAID);
         return duesRepository.save(dues);
     }
 
-    private Dues findForUpdate(Long id) {
-        return duesRepository.findWithLockById(id)
+    private Dues findForUpdate(BuildingAccess access, Long id) {
+        return duesRepository.findWithLockByIdAndBuildingId(id, access.buildingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Aidat bulunamadı: " + id));
     }
 }

@@ -1,16 +1,19 @@
-import { api, ApiError } from './api.js';
+import { api, ApiError, session } from './api.js';
 import { toKurus, today, fold, byText, daysBetween } from './format.js';
 
 const ENDPOINTS = {
     notifications: '/api/notifications', dues: '/api/dues', expenses: '/api/expenses',
-    accounts: '/api/bank-accounts', users: '/api/users', me: '/api/users/me', settings: '/api/settings'
+    accounts: '/api/bank-accounts', users: '/api/users', me: '/api/users/me', settings: '/api/settings',
+    units: '/api/apartments', announcements: '/api/announcements', requests: '/api/requests', documents: '/api/documents'
 };
 const FRESH_MS = 20_000;
 
-/** lists: yüklenmeyen liste undefined, yüklenemeyen null olur; ekranda sıfır yerine bu durum gösterilir. */
-export const store = { user: null, config: { recaptchaSiteKey: null, passwordResetEnabled: true }, lists: {} };
+/** building: ekranda açık olan apartman. lists: yüklenmeyen liste undefined, yüklenemeyen null olur; ekranda sıfır yerine bu durum gösterilir. */
+export const store = { user: null, building: null, config: { recaptchaSiteKey: null, passwordResetEnabled: true }, lists: {} };
 
-export const isAdmin = () => store.user?.role === 'ADMIN';
+/** Genel yönetici bütün apartmanları, apartman yöneticisi yalnızca kendininkini yönetir. */
+export const isChief = () => store.user?.role === 'ADMIN';
+export const isManager = () => !!store.building?.manager;
 export const isPending = notification => notification.status === 'Bekliyor';
 
 const loadedAt = {};
@@ -42,10 +45,18 @@ export async function load(names, { force = false } = {}) {
         // Daha yeni bir istek başladıysa bu yanıt eskidir
         if (latestRequest[name] !== request) return;
         store.lists[name] = list;
+        if (name === 'me' && list) applyProfile(list);
         if (!list) loadedAt[name] = 0;
     }));
     if (store.user) emit(wanted);
     return failures[0];
+}
+
+function applyProfile(profile) {
+    const open = profile.buildings.filter(b => b.approved);
+    const saved = Number(localStorage.getItem('ays_building'));
+    store.building = open.find(b => b.id === saved) || open[0] || null;
+    session.buildingId = store.building?.id ?? null;
 }
 
 /** Yeni eklenen veya değişen kayıt ("dues:5"); listede kısa süre vurgulanır. */
@@ -102,16 +113,19 @@ export function apartments(dues = []) {
 }
 
 // ---------- Kişilerin daireleri ----------
-/** Sakinin yöneticinin atadığı dairesi; atanmadıysa boş metin, henüz yüklenmediyse undefined. */
-export const myUnit = () => store.lists.me ? store.lists.me.apartmentNo || '' : undefined;
+/** Oturumdaki kişinin bu apartmandaki dairesi; atanmadıysa boş metin. */
+export const myUnit = () => store.building?.apartmentNo || '';
+
+/** Apartmanın bütün daireleri, aidatı olmayanlar dahil. */
+export const allUnits = () => (store.lists.units || []).map(u => ({ ...u, key: fold(u.name) })).sort((a, b) => byText(a.name, b.name));
 
 /** Bir dairede kayıtlı kişiler. Kişi listesini yalnızca yönetici yükleyebilir. */
-export const peopleOf = unit => (store.lists.users || []).filter(u => u.apartmentNo && fold(u.apartmentNo) === fold(unit));
+export const peopleOf = unit => (store.lists.users || []).filter(u => u.approved && u.apartmentNo && fold(u.apartmentNo) === fold(unit));
 
-/** Yöneticinin oturduğu daire: 'own' oturumdaki yönetici, 'admin' başka bir yönetici, diğerleri boş. */
+/** Listelerde ayrı görünen daireler: 'admin' yöneticinin dairesi, 'own' sakinin kendi dairesi, diğerleri boş. */
 export function homeKind(unit) {
-    const admins = peopleOf(unit).filter(u => u.role === 'ADMIN');
-    return admins.some(u => u.id === store.user.userId) ? 'own' : admins.length ? 'admin' : '';
+    const home = store.lists.units?.find(u => fold(u.name) === fold(unit));
+    return home?.managerHome ? 'admin' : home?.own ? 'own' : '';
 }
 
 // ---------- Kişisel tercihler ----------
