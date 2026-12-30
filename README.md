@@ -1,23 +1,88 @@
+<div align="center">
+
+<img src="src/main/resources/static/assets/app/icon-192.png" width="96" alt="AYS simgesi">
+
 # AYS – Apartman Yönetim Sistemi
 
-> **Apartman Yönetim & Banka Bakiye Takip Sistemi**  
-> Modern, rol tabanlı bir apartman yönetim portalı. Spring Boot REST API, dosya tabanlı kalıcı H2 veritabanı ve sıfır bağımlılıklı tek sayfalık web arayüzü (Vanilla JS) ile çalışır.
+**Apartmanınız cebinizde.** Aidat, gider, duyuru, arıza ve ödeme bildirimi tek uygulamada.<br>
+Tarayıcıda çalışır, Android ve iPhone'a siteden kurulur, telefona bildirim gönderir.
 
----
+![Java 17](https://img.shields.io/badge/Java-17-123d36)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-0f6b5c)
+![Vanilla JavaScript](https://img.shields.io/badge/JavaScript-çatısız-b58449)
+![PWA](https://img.shields.io/badge/PWA-kurulabilir-0f6b5c)
+![110 test](https://img.shields.io/badge/test-110-3c9a72)
 
-## İçindekiler
+[Özellikler](#özellikler) · [Ekran görüntüleri](#ekran-görüntüleri) · [Hızlı başlangıç](#hızlı-başlangıç) · [Telefona kurulum](#telefona-kurulum) · [API](#api-dokümantasyonu)
 
-- [Özellikler](#özellikler)
-- [Ekran Görüntüleri](#ekran-görüntüleri)
-- [Teknoloji Yığını](#teknoloji-yığını)
-- [Proje Yapısı](#proje-yapısı)
-- [Kurulum ve Çalıştırma](#kurulum-ve-çalıştırma)
-- [Telefona Kurulum](#telefona-kurulum)
-- [Rol Tabanlı Erişim](#rol-tabanlı-erişim)
-- [API Dokümantasyonu](#api-dokümantasyonu)
-- [Geliştirme Notları](#geliştirme-notları)
+</div>
 
----
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/yonetici-koyu.png">
+  <img src="docs/yonetici-acik.png" alt="Yöneticinin genel bakış ekranı: kasa bakiyesi, dairelerin ödeme durumu ve geciken aidatlar">
+</picture>
+
+## Neden AYS?
+
+Çoğu apartmanda aidat bir defterde, dekontlar WhatsApp grubunda durur. Yönetici kimin ödediğini tek tek arar, borçlu listesini herkes görür.
+
+| | Defter ve mesaj grubuyla | AYS ile |
+|---|---|---|
+| **Aidat ekleme** | Daire daire yazılır | Bütün dairelere 12 aya kadar tek işlemde |
+| **Ödeme takibi** | Dekont aranır | Sakin bildirir, yönetici onaylar, kasa güncellenir |
+| **Gizlilik** | Borçlu listesi ortadadır | Sakin yalnızca kendi dairesini görür |
+| **Duyuru** | Mesajların arasında kaybolur | Telefona bildirim olarak düşer |
+| **Toplantı** | Hesap elle çıkarılır | A4 rapor hazırdır |
+
+## Ekran Görüntüleri
+
+Görüntülerdeki kişiler ve apartmanlar uydurmadır.
+
+### Telefonda sakin
+
+<table>
+  <tr>
+    <td><img src="docs/telefon-genel.png" width="210" alt="Sakinin genel bakış ekranı"></td>
+    <td><img src="docs/telefon-duyurular.png" width="210" alt="Duyurular"></td>
+    <td><img src="docs/telefon-daire-plani.png" width="210" alt="Daire planı"></td>
+    <td><img src="docs/telefon-talepler.png" width="210" alt="Arıza ve talepler"></td>
+  </tr>
+  <tr align="center">
+    <td>Kendi borcu</td><td>Duyurular</td><td>Daire planı</td><td>Talepler</td>
+  </tr>
+</table>
+
+### Bilgisayarda yönetici
+
+| Yıllık aidat çizelgesi | Yazdırılabilir rapor |
+|---|---|
+| ![Yıllık aidat çizelgesi](docs/yillik-cizelge.png) | ![Aidat durum raporu](docs/rapor.png) |
+
+## Bir Ödeme Nasıl İşler?
+
+```mermaid
+sequenceDiagram
+    actor S as Sakin (telefon)
+    participant A as AYS
+    actor Y as Yönetici
+    S->>A: "1.250 ₺ yatırdım" bildirir
+    A-->>Y: Telefonuna bildirim gider
+    Y->>A: Hesabı ve aidatı seçip onaylar
+    A->>A: Bakiye ve aidat birlikte güncellenir
+    A-->>S: "Ödemeniz onaylandı" bildirimi düşer
+```
+
+> AYS bankaya bağlanmaz ve kart bilgisi istemez. Ödeme bankadan yapılır, AYS'de yalnızca kaydı tutulur.
+
+## Hızlı Başlangıç
+
+```bash
+git clone https://github.com/mehmetkaplanceng-afk/AYS.git
+cd AYS
+mvn spring-boot:run        # Windows'ta: .\baslat.cmd
+```
+
+`http://localhost:8081` adresini açıp kayıt olun; ilk kayıt olan kişi genel yönetici olur. Java 17 ve Maven 3.9 gerekir. Ayrıntılar [Kurulum ve Çalıştırma](#kurulum-ve-çalıştırma) bölümünde.
 
 ## Özellikler
 
@@ -115,6 +180,7 @@ AYS/
 │           │       ├── ui/                      # Simge, tablo, form, pencere ve komut paleti
 │           │       └── views/                   # Sayfalar
 │           └── application.properties           # Uygulama yapılandırması
+├── docs/                                        # Bu sayfadaki ekran görüntüleri
 ├── data/                                        # H2 kalıcı veritabanı dosyaları (Git'e dahil değil)
 ├── baslat.cmd                                   # Windows'ta uygulamayı başlatır
 ├── telefon.cmd                                  # Çalışan uygulamayı geçici https adresiyle telefona açar
@@ -136,8 +202,8 @@ Proje klasöründe `.tools/` varsa Java ve Maven oradan kullanılır, ayrıca ku
 ### 1. Depoyu Klonlayın
 
 ```bash
-git clone https://github.com/KULLANICI_ADI/ays.git
-cd ays
+git clone https://github.com/mehmetkaplanceng-afk/AYS.git
+cd AYS
 ```
 
 ### 2. Uygulamayı Başlatın
@@ -194,14 +260,6 @@ Kurulum ve bildirimler güvenli bağlantı (https) ister. Kendi alan adınız yo
 
 Kalıcı kullanımda `application.properties` içindeki `ays.push.contact` satırına kendi adresinizi yazın. `gizlilik.html` genel bir metindir; gerçek kişilerin verileriyle kullanmadan önce apartmanın iletişim bilgilerini ekleyip bir uzmana gösterin.
 
-### Sunumda Göstermek İçin
-
-1. `/tanitim.html` sayfasıyla uygulamayı anlatın.
-2. Telefona kurun, sakin olarak girip bildirimleri açın.
-3. Bilgisayardan yönetici olarak duyuru yayınlayın; bildirim telefona düşer.
-4. Telefondan ödeme bildirin, bilgisayardan onaylayın; sonuç telefona gelir.
-5. Daire planını açıp sakinin başkalarının ödeme durumunu göremediğini gösterin.
-
 ---
 
 ## Rol Tabanlı Erişim
@@ -245,6 +303,9 @@ Swagger UI, oturum açmış genel yöneticiler için `http://localhost:8081/swag
 ### Temel Uç Noktalar
 
 Birden çok apartmana erişebilen kişi, apartmana ait isteklerde `X-Building-Id` başlığını göndermelidir. "Yönetici" hem genel yöneticiyi hem o apartmanın yöneticisini, "Admin" yalnızca genel yöneticiyi anlatır.
+
+<details>
+<summary>Bütün uç noktaları göster</summary>
 
 ```
 GET    /api/auth/config                Giriş ekranı ayarları (reCAPTCHA site anahtarı, apartman adları)
@@ -311,6 +372,8 @@ POST   /api/notifications              Ödeme bildirimi gönder (User)
 POST   /api/notifications/{id}/approve Bildirimi onayla, tutarı hesaba işle (Yönetici)
 POST   /api/notifications/{id}/reject  Bildirimi reddet (Yönetici)
 ```
+
+</details>
 
 ---
 
