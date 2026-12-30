@@ -62,7 +62,7 @@ export const duesView = {
         $('[data-new]', root)?.addEventListener('click', createDues);
         $('[data-more-actions]', root)?.addEventListener('click', event => openMenu(event.currentTarget, [
             ['Bütün dairelere aidat ekle', 'dues', createDuesForAll],
-            ['Gecikenlere e-posta gönder', 'mail', remindOverdue],
+            ['Gecikenlere hatırlatma gönder', 'mail', remindOverdue],
             ['Yazdır', 'print', () => go(`raporlar/${mode === 'cizelge' ? 'cizelge' : 'aidat'}`)]
         ]));
         return { tablo: mountTable, cizelge: mountMatrix, daireler: mountUnits }[mode]($('[data-mode]', root));
@@ -451,12 +451,12 @@ async function remindOverdue() {
     if (!units) return toast('Gecikmiş aidat yok.', 'info');
     let result;
     const done = await ask({
-        title: 'Hatırlatma gönderilsin mi?', submitLabel: 'E-posta gönder',
+        title: 'Hatırlatma gönderilsin mi?', submitLabel: 'Hatırlatma gönder',
         text: `${units} dairenin gecikmiş aidatı var. Dairede kayıtlı kişilere ödenmemiş aidatların listesi gider. Bugün hatırlatılan aidat için tekrar gönderilmez.`,
         async onConfirm() { result = await api('POST', '/api/dues/reminders'); }
     });
     if (!done) return;
-    toast(`${result.apartments ? `${result.apartments} daireye e-posta gönderiliyor.` : 'Gönderilecek yeni hatırlatma yok.'}${result.withoutEmail ? ` ${result.withoutEmail} dairede kayıtlı kişi yok.` : ''}`, result.apartments ? 'ok' : 'info');
+    toast(`${result.apartments ? `${result.apartments} daireye hatırlatma gönderiliyor.` : 'Gönderilecek yeni hatırlatma yok.'}${result.withoutEmail ? ` ${result.withoutEmail} dairede ulaşılabilecek kişi yok.` : ''}`, result.apartments ? 'ok' : 'info');
 }
 
 export const showOverdue = () => {

@@ -42,6 +42,7 @@ const PATHS = {
     trash: html`<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/>`,
     edit: html`<path d="M5 19l.8-3.8L16 5l3 3L8.8 18.2zM14 7l3 3"/>`,
     print: html`<path d="M7.5 9V4.5h9V9M7.5 16H4.5V9h15v7h-3M7.5 13.5h9v6h-9z"/>`,
+    phone: html`<path d="M7.5 3.5h9v17h-9zM10.8 17.7h2.4"/>`,
     download: html`<path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>`,
     columns: html`<path d="M4 5h16v14H4zM9.3 5v14M14.7 5v14"/>`,
     table: html`<path d="M4 5h16v14H4zM4 9.7h16M4 14.3h16M9.5 9.7V19"/>`,

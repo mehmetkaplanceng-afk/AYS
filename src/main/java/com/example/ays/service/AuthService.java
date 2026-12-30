@@ -15,6 +15,7 @@ import com.example.ays.exception.UnauthorizedException;
 import com.example.ays.repository.AppUserRepository;
 import com.example.ays.repository.AuthTokenRepository;
 import com.example.ays.repository.PasswordResetTokenRepository;
+import com.example.ays.repository.PushSubscriptionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class AuthService {
     private final AppUserRepository appUserRepository;
     private final AuthTokenRepository authTokenRepository;
     private final PasswordResetTokenRepository resetTokenRepository;
+    private final PushSubscriptionRepository pushSubscriptions;
     private final CurrentUserService currentUserService;
     private final RateLimiter rateLimiter;
     private final BuildingRepository buildingRepository;
@@ -137,6 +139,8 @@ public class AuthService {
         appUserRepository.save(user);
         authTokenRepository.deleteByUserId(user.getId());
         resetTokenRepository.deleteAllOfUser(user.getId());
+        // Açık kalan cihaz, tekrar giriş yapana kadar bildirim de almaz
+        pushSubscriptions.deleteAllOfUser(user.getId());
     }
 
     private AppUser findForUpdate(Long userId) {

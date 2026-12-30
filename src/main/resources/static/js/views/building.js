@@ -99,7 +99,7 @@ export const buildingView = {
                     <p class="note">${planNote()}${!isManager() && ' Diğer dairelerin aidat durumu burada gösterilmez.'}</p>`
                     : empty({ title: 'Henüz daire eklenmedi', text: isManager() ? 'Daireleri ekleyince hepsine tek seferde aidat yazabilirsiniz.' : 'Yönetim daireleri eklediğinde plan burada görünür.' }))}
                 ${isManager() && html`<section class="settings-group plan-settings">
-                    <div class="setting"><span>Aidat hatırlatma e-postası<small>Son ödemeye 3 gün kala, gecikince de haftada bir gönderilir.</small></span><strong>${building.remindersEnabled ? 'Açık' : 'Kapalı'}</strong></div>
+                    <div class="setting"><span>Aidat hatırlatması<small>Son ödemeye 3 gün kala, gecikince de haftada bir gönderilir.</small></span><strong>${building.remindersEnabled ? 'Açık' : 'Kapalı'}</strong></div>
                     ${units.length > 0 && html`<div class="setting"><span>Yanlış eklenen daireler<small>Aidatı veya kayıtlı kişisi olmayan daireler silinebilir.</small></span><button type="button" class="btn" data-units>Daireleri düzenle</button></div>`}
                     ${isChief() && store.lists.me.buildings.length > 1 && html`<div class="setting"><span>Apartmanı sil<small>Yalnızca kaydı ve üyesi olmayan apartman silinebilir.</small></span><button type="button" class="btn btn-quiet-danger" data-remove>${icon('trash')}<span>Apartmanı sil</span></button></div>`}</section>`}`);
         };
@@ -128,8 +128,8 @@ function editBuilding() {
     openForm({
         title: 'Apartman bilgileri', submitLabel: 'Kaydet',
         fields: html`${buildingFields(building)}${checkField({
-            name: 'remindersEnabled', label: 'Aidat hatırlatma e-postası gönder', checked: building.remindersEnabled,
-            hint: 'Genel yöneticinin Ayarlar sayfasından e-posta gönderimini açmış olması gerekir.'
+            name: 'remindersEnabled', label: 'Aidat hatırlatması gönder', checked: building.remindersEnabled,
+            hint: 'Telefon bildirimi açık olanlara bildirim gider. E-posta için genel yöneticinin Ayarlar sayfasından gönderimi açması gerekir.'
         })}`,
         async onSubmit(values) {
             await mutate('PUT', `/api/buildings/${building.id}`, buildingBody(values), ['me']);

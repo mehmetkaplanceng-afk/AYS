@@ -19,6 +19,8 @@ import com.example.ays.repository.DuesRepository;
 import com.example.ays.repository.ExpenseRepository;
 import com.example.ays.repository.PasswordResetTokenRepository;
 import com.example.ays.repository.PaymentNotificationRepository;
+import com.example.ays.service.PushTransport;
+import com.example.ays.repository.PushSubscriptionRepository;
 import com.example.ays.service.MailSenderFactory;
 import com.example.ays.service.RateLimiter;
 import com.jayway.jsonpath.JsonPath;
@@ -59,7 +61,7 @@ import java.util.function.Supplier;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.datasource.url=jdbc:h2:mem:ays-test;DB_CLOSE_DELAY=-1")
-@Import(ApiTestSupport.Mailbox.class)
+@Import({ApiTestSupport.Mailbox.class, ApiTestSupport.Phones.class})
 abstract class ApiTestSupport {
 
     static final String PASSWORD = "test-sifresi";
@@ -93,6 +95,24 @@ abstract class ApiTestSupport {
         }
     }
 
+    /** Google veya Apple'a göndermek yerine telefon bildirimlerini biriktirir. */
+    @Primary
+    @TestComponent
+    static class Phones extends PushTransport {
+
+        record Push(URI endpoint, String authorization, byte[] body) {
+        }
+
+        final BlockingQueue<Push> pushes = new LinkedBlockingQueue<>();
+        volatile int answer = 201;
+
+        @Override
+        public int post(URI endpoint, String authorization, byte[] body) {
+            pushes.add(new Push(endpoint, authorization, body));
+            return answer;
+        }
+    }
+
     record Response(int status, String body, HttpHeaders headers) {
         <T> T read(String jsonPath) {
             return JsonPath.read(body, jsonPath);
@@ -115,6 +135,10 @@ abstract class ApiTestSupport {
     RateLimiter rateLimiter;
     @Autowired
     Mailbox mailbox;
+    @Autowired
+    Phones phones;
+    @Autowired
+    PushSubscriptionRepository pushSubscriptions;
     @Autowired
     BankAccountRepository accounts;
     @Autowired
@@ -154,6 +178,9 @@ abstract class ApiTestSupport {
         mailbox.acceptedPassword = MAIL_PASSWORD;
         rateLimiter.resetAll();
         mailbox.messages.clear();
+        pushSubscriptions.deleteAllInBatch();
+        phones.answer = 201;
+        phones.pushes.clear();
         resetTokens.deleteAllInBatch();
         documentContents.deleteAllInBatch();
         documents.deleteAllInBatch();

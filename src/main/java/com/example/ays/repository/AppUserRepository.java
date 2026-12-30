@@ -19,6 +19,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     List<AppUser> findAllByOrderByFullName();
 
+    List<AppUser> findAllByRole(UserRole role);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AppUser> findWithLockById(Long id);
 

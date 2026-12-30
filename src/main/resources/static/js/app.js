@@ -1,11 +1,13 @@
 import { html, setHtml, $, $$ } from './core/html.js';
 import { api, session } from './core/api.js';
 import { apartments, applyPrefs, find, isChief, isManager, isOverdue, isPending, load, onChange, prefs, setPref, store } from './core/store.js';
+import { disablePush, isInstalled, isPhone, renewPush, startWorker } from './core/device.js';
 import { date, initials, money, sum } from './core/format.js';
 import { icon, logo } from './ui/icons.js';
 import { closeAllPanels, hasOpenPanel, openMenu, openPanel, toast } from './ui/overlay.js';
 import { initForms } from './ui/forms.js';
 import { empty } from './ui/art.js';
+import { installApp } from './ui/install.js';
 import { openPalette } from './ui/palette.js';
 import { failed, noticeBadge } from './ui/parts.js';
 import { go, route } from './router.js';
@@ -73,6 +75,8 @@ function endSession(message) {
 
 async function logout() {
     try {
+        // Çıkış yapılan telefona bildirim gitmesin
+        await disablePush();
         await api('POST', '/api/auth/logout');
         endSession('Çıkış yapıldı.');
     } catch (error) {
@@ -89,7 +93,10 @@ async function enter() {
     if (!store.lists.me) {
         setHtml(root, html`<main class="waiting">${failed()}</main>`);
         $('[data-retry]', root).addEventListener('click', enter);
-    } else if (store.building) mountShell();
+    } else if (store.building) {
+        mountShell();
+        renewPush();
+    }
     else mountWaiting(root, { onRefresh: () => enter().then(() => !store.building && toast('Henüz onaylanmadı.', 'info')), onLogout: logout });
 }
 
@@ -264,14 +271,17 @@ function openMore() {
     const panel = openPanel({
         size: 'sm', title: store.user.fullName || store.user.email, eyebrow: roleName(),
         body: html`<ul class="more">${pages().filter(p => !p.bottom).map(p => html`<li><a href="#${p.id}">${icon(p.icon)}${nameOf(p)}${COUNTS[p.id] && countOf(p.id) > 0 && html`<b class="count">${countOf(p.id)}</b>`}</a></li>`)}
-            <li><button type="button" data-find>${icon('search')}Ara</button></li><li><button type="button" data-theme>${icon('moon')}Temayı değiştir</button></li><li><button type="button" data-out>${icon('logout')}Çıkış yap</button></li></ul>`,
+            <li><button type="button" data-find>${icon('search')}Ara</button></li>${!isInstalled() && html`<li><button type="button" data-install>${icon('phone')}Telefona yükle</button></li>`}<li><button type="button" data-swap-theme>${icon('moon')}Temayı değiştir</button></li><li><button type="button" data-out>${icon('logout')}Çıkış yap</button></li></ul>`,
         onMount: element => element.addEventListener('click', event => {
             const on = selector => event.target.closest(selector);
-            if (on('[data-theme]')) toggleTheme();
+            if (on('[data-swap-theme]')) toggleTheme();
             else if (on('a')) panel.close();
             else if (on('[data-find]')) {
                 panel.close();
                 openSearch();
+            } else if (on('[data-install]')) {
+                panel.close();
+                installApp();
             } else if (on('[data-out]')) logout();
         })
     });
@@ -308,9 +318,23 @@ function entries() {
 const ORDER = ['İşlemler', 'Sayfalar', 'Daireler', 'Hesaplar', 'Kişiler'];
 
 // ================= Başlangıç =================
+/** Bildirime dokununca açılan adres: /?bina=1#duyurular */
+function openFromNotice(address) {
+    const url = new URL(address, location.origin);
+    const building = Number(url.searchParams.get('bina'));
+    if (building && building !== store.building?.id) localStorage.setItem('ays_building', building);
+    if (current && (!building || building === store.building.id)) go(url.hash.slice(1) || 'genel');
+    else {
+        history.replaceState(null, '', `/${url.hash}`);
+        if (current) location.reload();
+    }
+}
+
 async function start() {
     applyPrefs();
     initForms();
+    startWorker(openFromNotice);
+    if (location.search.includes('bina=')) openFromNotice(location.href);
     session.onExpired = () => endSession('Oturumunuz sona erdi. Lütfen tekrar giriş yapın.');
 
     const notice = sessionStorage.getItem('ays_message');

@@ -46,7 +46,8 @@ export function mountAuth(root, { onSession, notice }) {
         <div class="auth">
             <aside class="auth-art"><div class="brand">${logo()}<span><strong>AYS</strong><small>Apartman Yönetim Sistemi</small></span></div>${street()}</aside>
             <main class="auth-main"><div class="auth-box"><div class="brand auth-brand">${logo()}<span><strong>AYS</strong><small>Apartman Yönetim Sistemi</small></span></div>
-                <div data-notice></div><div data-form></div></div></main>
+                <div data-notice></div><div data-form></div>
+                <p class="auth-links"><a href="/tanitim.html">AYS nedir?</a><a href="/gizlilik.html">Gizlilik</a></p></div></main>
         </div>`);
     if (notice) setHtml($('[data-notice]', root), html`<p class="banner" role="status">${icon('clock')}${notice}</p>`);
     const box = $('[data-form]', root);

@@ -329,3 +329,8 @@ input:disabled { opacity: .5; cursor: not-allowed; }
   .table tfoot td { height: auto; padding: 0; border: 0; }
   .table tfoot td:empty { display: none; }
 }
+
+/* Numaralı adımlar */
+.how-to { display: grid; gap: 16px; margin: 4px 0 18px; padding: 0; list-style: none; counter-reset: step; }
+.how-to li { display: flex; align-items: center; gap: 14px; counter-increment: step; }
+.how-to li::before { content: counter(step); display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 650; }

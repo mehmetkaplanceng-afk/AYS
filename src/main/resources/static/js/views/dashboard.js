@@ -186,7 +186,7 @@ function ownYear(lit) {
     const inYear = dues.filter(d => d.dueDate.startsWith(year));
     return html`<div class="strip">
         <p class="strip-title"><strong>${unit ? `${unit}, ${year}` : year}</strong><span>${inYear.length ? `${inYear.length} aidattan ${inYear.filter(isPaid).length} tanesi ödendi` : unit ? 'Bu yıl için aidat yok' : ''}</span></p>
-        ${unit ? html`<div class="strip-windows ${lit ? '' : 'lighting'}">${Array.from({ length: 12 }, (_, i) => {
+        ${unit ? html`<div class="strip-windows strip-year ${lit ? '' : 'lighting'}">${Array.from({ length: 12 }, (_, i) => {
             const key = `${year}-${String(i + 1).padStart(2, '0')}`;
             const state = groupState(inYear.filter(d => d.dueDate.startsWith(key)));
             const content = html`${windowArt(state)}<span>${monthName(key, 'short')}</span>`;

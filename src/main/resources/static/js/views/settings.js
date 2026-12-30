@@ -1,7 +1,9 @@
 import { html, setHtml, $, $$ } from '../core/html.js';
 import { api } from '../core/api.js';
 import { isChief, isManager, load, mutate, prefs, setPref, store } from '../core/store.js';
+import { disablePush, enablePush, isInstalled, pushState, renewPush } from '../core/device.js';
 import { icon } from '../ui/icons.js';
+import { installApp } from '../ui/install.js';
 import { ask, setBusy, toast } from '../ui/overlay.js';
 import { field, openForm, showError, validate, valuesOf } from '../ui/forms.js';
 import { badge, notReady, pageHead } from '../ui/parts.js';
@@ -42,6 +44,43 @@ const choice = (name, label, options) => html`
     <div class="setting"><span id="s-${name}">${label}</span><div class="segments" role="group" aria-labelledby="s-${name}">
         ${options.map(([value, text]) => html`<button type="button" data-pref="${name}" data-value="${value}" aria-pressed="${prefs[name] === value}">${text}</button>`)}</div></div>`;
 
+const PUSH_TEXT = {
+    on: 'Bu cihaz bildirim alıyor.',
+    off: 'Duyuru, ödeme ve talep haberleri uygulama kapalıyken de gelir.',
+    blocked: 'Bildirim izni kapatılmış. Telefonunuzun veya tarayıcınızın ayarlarından AYS\'ye izin verin.',
+    install: 'iPhone\'da bildirim için önce AYS\'yi ana ekrana ekleyin ve oradan açın.',
+    insecure: 'Bildirimler yalnızca güvenli bağlantıda (https) çalışır.',
+    none: 'Bu tarayıcı bildirimleri desteklemiyor.'
+};
+
+async function drawPush(box) {
+    const state = await pushState();
+    setHtml($('[data-push]', box), html`<span>Bildirimler<small>${PUSH_TEXT[state]}</small></span>
+        <span class="setting-actions">${state === 'on' && html`<button type="button" class="btn" data-push-do="test">Deneme gönder</button><button type="button" class="btn" data-push-do="off">Kapat</button>`}
+            ${state === 'off' && html`<button type="button" class="btn btn-primary" data-push-do="on">${icon('bell')}<span>Bildirimleri aç</span></button>`}
+            ${state === 'install' && html`<button type="button" class="btn" data-install>Nasıl eklenir?</button>`}</span>`);
+}
+
+async function changePush(box, button) {
+    const { pushDo } = button.dataset;
+    setBusy(null, button, true);
+    try {
+        if (pushDo === 'test') {
+            await api('POST', '/api/push/test');
+            toast('Deneme bildirimi gönderildi.');
+        } else if (pushDo === 'off') {
+            await disablePush();
+            toast('Bu cihaz artık bildirim almayacak.');
+        } else if (await enablePush()) toast('Bildirimler açıldı.');
+        else toast('Bildirim izni verilmedi.', 'info');
+    } catch (error) {
+        toast(error.status === undefined ? 'Bildirimler açılamadı. Tarayıcınız bildirim servisine ulaşamıyor.' : error.message, 'bad');
+    } finally {
+        setBusy(null, button, false);
+    }
+    if (pushDo !== 'test' && box.isConnected) drawPush(box);
+}
+
 function mountPersonal(box) {
     const { fullName, email } = store.user;
     const update = () => setHtml(box, html`
@@ -49,11 +88,16 @@ function mountPersonal(box) {
             <div class="setting"><span class="person">${avatar(fullName || email)}<span><strong>${fullName}</strong><small>${email}</small></span></span>${badge([isChief() ? 'Genel yönetici' : isManager() ? 'Yönetici' : 'Site sakini', 'plain'])}</div>
             <div class="setting"><span>Şifre<small>Değiştirdiğinizde diğer cihazlardaki oturumlarınız kapanır.</small></span><button type="button" class="btn" data-password>${icon('key')}<span>Şifremi değiştir</span></button></div>
         </section>
+        <section class="settings-group"><h2 class="section-title">Telefon</h2>
+            ${!isInstalled() && html`<div class="setting"><span>Uygulamayı yükle<small>AYS ana ekranınızdan, tarayıcı çubuğu olmadan açılır.</small></span><button type="button" class="btn" data-install>${icon('phone')}<span>Telefona yükle</span></button></div>`}
+            <div class="setting" data-push></div>
+        </section>
         <section class="settings-group"><h2 class="section-title">Görünüm</h2>
             ${choice('theme', 'Tema', [['light', 'Açık'], ['dark', 'Koyu'], ['system', 'Sistem']])}
             ${choice('density', 'Tablo satırları', [['comfortable', 'Rahat'], ['compact', 'Sık']])}
             ${choice('motion', 'Animasyonlar', [['on', 'Açık'], ['off', 'Kapalı']])}
-            <p class="note">Bu tercihler yalnızca bu tarayıcıda geçerlidir.</p></section>`);
+            <p class="note">Bu tercihler yalnızca bu tarayıcıda geçerlidir.</p></section>
+        <p class="note"><a href="/gizlilik.html">Gizlilik ve kişisel veriler</a></p>`);
     box.addEventListener('click', event => {
         const button = event.target.closest('[data-pref]');
         if (button) {
@@ -61,8 +105,12 @@ function mountPersonal(box) {
             $$(`[data-pref="${button.dataset.pref}"]`, box).forEach(b => b.setAttribute('aria-pressed', b === button));
         }
         if (event.target.closest('[data-password]')) changePassword();
+        if (event.target.closest('[data-install]')) installApp();
+        const push = event.target.closest('[data-push-do]');
+        if (push) changePush(box, push);
     });
     update();
+    drawPush(box);
     return { update() {} };
 }
 
@@ -74,6 +122,7 @@ export function changePassword() {
         async onSubmit(values) {
             await api('POST', '/api/auth/password', values);
             toast('Şifreniz değişti.');
+            renewPush();
         }
     });
 }

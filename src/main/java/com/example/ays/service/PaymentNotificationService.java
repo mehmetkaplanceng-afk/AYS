@@ -11,8 +11,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +27,7 @@ public class PaymentNotificationService {
     private final PaymentNotificationRepository paymentNotificationRepository;
     private final DuesService duesService;
     private final LedgerService ledgerService;
+    private final PushService pushService;
 
     @Transactional
     public PaymentNotification create(PaymentNotificationCreateRequest request, BuildingAccess access) {
@@ -36,6 +39,8 @@ public class PaymentNotificationService {
                 .notificationDate(LocalDateTime.now())
                 .status(PENDING)
                 .build();
+        pushService.sendToManagers(access.building(), "Yeni ödeme bildirimi",
+                access.user().getFullName() + ", " + money(request.getAmount()) + " ödediğini bildirdi.", "bildirimler");
         return paymentNotificationRepository.save(notification);
     }
 
@@ -52,6 +57,7 @@ public class PaymentNotificationService {
         }
 
         notification.setStatus(APPROVED);
+        tellSender(access, notification, "Ödemeniz onaylandı", " hesaba işlendi.");
         return paymentNotificationRepository.save(notification);
     }
 
@@ -59,6 +65,7 @@ public class PaymentNotificationService {
     public PaymentNotification reject(BuildingAccess access, Long id) {
         PaymentNotification notification = findPendingForUpdate(access, id);
         notification.setStatus(REJECTED);
+        tellSender(access, notification, "Ödeme bildiriminiz reddedildi", " hesaba işlenmedi. Nedenini yönetime sorabilirsiniz.");
         return paymentNotificationRepository.save(notification);
     }
 
@@ -68,6 +75,15 @@ public class PaymentNotificationService {
             return paymentNotificationRepository.findAllByBuildingIdOrderByNotificationDateDesc(access.buildingId());
         }
         return paymentNotificationRepository.findAllByBuildingIdAndUserIdOrderByNotificationDateDesc(access.buildingId(), access.user().getId());
+    }
+
+    private void tellSender(BuildingAccess access, PaymentNotification notification, String title, String result) {
+        pushService.send(List.of(notification.getUser().getId()), access.building(), title,
+                money(notification.getAmount()) + result, "bildirimler");
+    }
+
+    private static String money(BigDecimal amount) {
+        return String.format(Locale.forLanguageTag("tr-TR"), "%,.2f ₺", amount);
     }
 
     private PaymentNotification findPendingForUpdate(BuildingAccess access, Long id) {

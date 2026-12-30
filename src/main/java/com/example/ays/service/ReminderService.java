@@ -25,7 +25,7 @@ import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-/** Son ödeme günü yaklaşan ve geciken aidatlar için dairede kayıtlı kişilere e-posta gönderir. */
+/** Son ödeme günü yaklaşan ve geciken aidatlar için dairede kayıtlı kişilere e-posta ve telefon bildirimi gönderir. */
 @Service
 @RequiredArgsConstructor
 public class ReminderService {
@@ -41,13 +41,14 @@ public class ReminderService {
     private final MembershipRepository membershipRepository;
     private final DuesRepository duesRepository;
     private final MailQueue mailQueue;
+    private final PushService pushService;
     private final TransactionTemplate transaction;
 
     /** Bilgisayar her gün aynı saatte açık olmayabilir; bu yüzden saat başı bakılır, gece e-posta gönderilmez. */
     @Scheduled(initialDelayString = "${ays.reminders.initial-delay}", fixedDelayString = "${ays.reminders.interval}")
     public void sendScheduled() {
         LocalTime now = LocalTime.now();
-        if (now.isBefore(EARLIEST) || now.isAfter(LATEST) || !mailQueue.isEnabled()) {
+        if (now.isBefore(EARLIEST) || now.isAfter(LATEST)) {
             return;
         }
         sendDue(LocalDate.now());
@@ -60,7 +61,9 @@ public class ReminderService {
 
     /** Yöneticinin isteğiyle geciken aidatları hatırlatır; aynı aidat için günde bir kez gönderilir. */
     public ReminderResponse sendOverdue(BuildingAccess access) {
-        mailQueue.requireEnabled();
+        if (membershipRepository.findAllByBuildingId(access.buildingId()).stream().noneMatch(m -> pushService.hasDevice(m.getUser().getId()))) {
+            mailQueue.requireEnabled();
+        }
         LocalDate today = LocalDate.now();
         return send(access.building(), dues -> dues.getDueDate().isBefore(today) && !today.equals(dues.getRemindedAt()), today);
     }
@@ -72,13 +75,25 @@ public class ReminderService {
                 : last == null && !dues.getDueDate().isAfter(today.plusDays(DAYS_BEFORE));
     }
 
+    private void markReminded(List<Long> ids, LocalDate today) {
+        transaction.executeWithoutResult(status -> duesRepository.markReminded(ids, today));
+    }
+
+    /** Tutar kilit ekranında görünmesin diye bildirime yazılmaz. */
+    private static String summary(List<Dues> dues) {
+        return dues.size() == 1 ? "Son ödeme tarihi " + dues.get(0).getDueDate().format(DATE) + " olan aidatınız ödenmemiş görünüyor."
+                : dues.size() + " aidatınız ödenmemiş görünüyor.";
+    }
+
     private ReminderResponse send(Building building, Predicate<Dues> filter, LocalDate today) {
+        boolean mailEnabled = mailQueue.isEnabled();
         Map<String, List<Dues>> byApartment = duesRepository.findAllByBuildingId(building.getId()).stream()
                 .filter(dues -> dues.getStatus() == PaymentStatus.UNPAID).filter(filter)
                 .sorted(Comparator.comparing(Dues::getDueDate))
                 .collect(Collectors.groupingBy(dues -> ApartmentService.key(dues.getApartmentNo()), TreeMap::new, Collectors.toList()));
         List<Membership> members = membershipRepository.findAllByBuildingId(building.getId()).stream()
-                .filter(m -> m.isApproved() && m.getApartmentNo() != null).toList();
+                .filter(m -> m.isApproved() && m.getApartmentNo() != null)
+                .filter(m -> mailEnabled || pushService.hasDevice(m.getUser().getId())).toList();
         int apartments = 0;
         for (Map.Entry<String, List<Dues>> entry : byApartment.entrySet()) {
             List<Membership> recipients = members.stream()
@@ -88,10 +103,16 @@ public class ReminderService {
             }
             apartments++;
             List<Long> ids = entry.getValue().stream().map(Dues::getId).toList();
+            pushService.send(recipients.stream().map(m -> m.getUser().getId()).toList(), building,
+                    "Aidat hatırlatması", summary(entry.getValue()), "aidatlar");
+            if (!mailEnabled) {
+                markReminded(ids, today);
+                continue;
+            }
             for (Membership recipient : recipients) {
                 mailQueue.send(recipient.getUser().getEmail(), building.getName() + " aidat hatırlatması",
                         text(building, recipient, entry.getValue(), today),
-                        () -> transaction.executeWithoutResult(status -> duesRepository.markReminded(ids, today)));
+                        () -> markReminded(ids, today));
             }
         }
         return new ReminderResponse(apartments, byApartment.size() - apartments);

@@ -27,6 +27,7 @@ public class UserService {
     private final AppUserRepository appUserRepository;
     private final AuthTokenRepository authTokenRepository;
     private final MembershipRepository membershipRepository;
+    private final PushService pushService;
     private final ApartmentService apartmentService;
 
     /** Apartmanın üyeleri ve onay bekleyenler. Genel yöneticiler her apartmanın listesinde yer alır. */
@@ -56,6 +57,8 @@ public class UserService {
         membership.setApproved(true);
         membership.setApartmentNo(apartmentNo == null || apartmentNo.isBlank()
                 ? null : apartmentService.register(access.buildingId(), apartmentNo));
+        pushService.send(List.of(id), access.building(), "Kaydınız onaylandı",
+                access.building().getName() + " bilgilerini artık görebilirsiniz.", "genel");
         return describe(access, user, membershipRepository.save(membership));
     }
 

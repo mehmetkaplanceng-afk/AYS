@@ -36,6 +36,7 @@ public class BuildingService {
 
     private final BuildingRepository buildingRepository;
     private final MembershipRepository membershipRepository;
+    private final PushService pushService;
     private final ApartmentRepository apartmentRepository;
     private final AnnouncementRepository announcementRepository;
     private final DuesRepository duesRepository;
@@ -129,6 +130,8 @@ public class BuildingService {
         }
         membershipRepository.save(Membership.builder()
                 .user(user).building(building).apartmentNo(apartmentNo.trim()).build());
+        pushService.sendToManagers(building, "Yeni katılma isteği",
+                user.getFullName() + ", " + apartmentNo.trim() + " için onay bekliyor.", "kullanicilar");
     }
 
     private Building findForUpdate(Long id) {

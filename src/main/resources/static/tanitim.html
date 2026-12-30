@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#123d36">
+    <title>AYS - Apartmanınız cebinizde</title>
+    <meta name="description" content="Aidat, duyuru, arıza ve ödeme bildirimi için apartman yönetim uygulaması. Telefona siteden kurulur.">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/assets/app/apple-180.png">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/tanitim.css">
+</head>
+<body>
+    <header class="top">
+        <a class="name" href="/tanitim.html"><img src="/assets/favicon.svg" alt="" width="36" height="36">AYS</a>
+        <nav aria-label="Sayfa"><a href="#ozellikler">Özellikler</a><a href="#kurulum">Kurulum</a><a class="enter" href="/">Giriş yap</a></nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div>
+                <h1>Apartmanınız cebinizde</h1>
+                <p>Aidatlar, duyurular, arızalar ve ödeme bildirimleri tek uygulamada. Yönetici işini takip eder, sakin yalnızca kendi dairesini görür.</p>
+                <p class="buttons"><a class="button" href="/#kayit">Hesap oluştur</a><a class="button plain" href="#kurulum">Telefona kur</a></p>
+            </div>
+            <div class="phone"><img src="/assets/app/ekran-sakin.png" width="390" height="844" alt="Sakinin genel bakış ekranı: ödenmemiş aidatı, duyurular ve ödeme bildir düğmesi"></div>
+        </section>
+
+        <section class="sides" id="ozellikler">
+            <div>
+                <h2>Sakinler için</h2>
+                <dl>
+                    <dt>Borcunu tek bakışta gör</dt><dd>Ödenmemiş aidat ve son ödeme tarihi açılış ekranında.</dd>
+                    <dt>Ödediğini bildir</dt><dd>Havaleden sonra tutarı yaz. Yönetici onaylayınca telefonuna haber gelir.</dd>
+                    <dt>Arızayı bildir, sonucunu izle</dt><dd>Talebin hangi aşamada olduğunu ve yönetimin yanıtını gör.</dd>
+                    <dt>Duyuruları kaçırma</dt><dd>Su kesintisi, toplantı veya bakım haberi bildirim olarak düşer.</dd>
+                </dl>
+            </div>
+            <div>
+                <h2>Yöneticiler için</h2>
+                <dl>
+                    <dt>Aidatı bir kerede ekle</dt><dd>Bütün dairelere 12 aya kadar aidat tek işlemde eklenir.</dd>
+                    <dt>Kasa ve banka hep tutar</dt><dd>Onaylanan ödeme ve girilen gider hesap bakiyesine işlenir.</dd>
+                    <dt>Hatırlatmayı uygulamaya bırak</dt><dd>Son ödeme yaklaşınca ve gecikince sakine kendiliğinden haber gider.</dd>
+                    <dt>Birden çok apartman yönet</dt><dd>Her apartmanın hesabı, dairesi ve duyurusu ayrı durur.</dd>
+                </dl>
+            </div>
+        </section>
+
+        <section class="wide">
+            <div>
+                <h2>Toplantıya hazır raporlar</h2>
+                <p>Aidat, gider, geciken aidat ve yıllık çizelge A4 olarak yazdırılır, CSV olarak indirilir. Karar, sözleşme ve faturalar belgeler bölümünde durur.</p>
+            </div>
+            <img src="/assets/app/ekran-yonetici.png" width="1366" height="854" loading="lazy" alt="Yöneticinin bilgisayardaki genel bakış ekranı">
+        </section>
+
+        <section class="privacy">
+            <div class="phone small"><img src="/assets/app/ekran-daire-plani.png" width="390" height="844" loading="lazy" alt="Daire planı: kendi dairesi ve yöneticinin dairesi işaretli"></div>
+            <div>
+                <h2>Komşunun borcu komşuya görünmez</h2>
+                <p>Sakin, daire planında kendi dairesini ve yöneticiyi görür. Kimin ödeyip ödemediği ona hiç gönderilmez.</p>
+                <ul>
+                    <li>Yeni gelen kişi, yönetici onaylayana kadar hiçbir bilgiyi göremez.</li>
+                    <li>Şifreler okunabilir biçimde saklanmaz.</li>
+                    <li>Bildirimler telefonuna şifreli gider.</li>
+                </ul>
+                <p><a href="/gizlilik.html">Hangi bilgiler tutuluyor?</a></p>
+            </div>
+        </section>
+
+        <section class="setup" id="kurulum">
+            <h2>Telefona kurulum</h2>
+            <p>Mağaza gerekmez. Uygulama bu siteden kurulur.</p>
+            <div class="phones">
+                <div><h3>Android</h3><ol><li>Bu siteyi Chrome'da açın.</li><li>Sağ üstteki <b>⋮</b> menüsüne dokunun.</li><li><b>Uygulamayı yükle</b>'yi seçin.</li></ol></div>
+                <div><h3>iPhone</h3><ol><li>Bu siteyi Safari'de açın.</li><li><b>Paylaş</b> düğmesine dokunun.</li><li><b>Ana Ekrana Ekle</b>'yi seçin.</li></ol></div>
+            </div>
+            <p>Bildirimleri uygulamadaki Ayarlar veya Hesabım sayfasından açabilirsiniz. iPhone'da bunun için iOS 16.4 veya üstü gerekir.</p>
+            <p class="buttons"><a class="button" href="/">Uygulamayı aç</a></p>
+        </section>
+    </main>
+
+    <footer><span>AYS, Apartman Yönetim Sistemi</span><a href="/gizlilik.html">Gizlilik</a></footer>
+</body>
+</html>

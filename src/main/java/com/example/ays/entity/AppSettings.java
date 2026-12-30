@@ -1,5 +1,6 @@
 package com.example.ays.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -34,6 +35,11 @@ public class AppSettings {
 
     private String recaptchaSiteKey;
     private String recaptchaSecretKey;
+
+    /** Telefon bildirimlerinin imza anahtarları; ilk gerektiğinde üretilir. */
+    private String pushPublicKey;
+    @Column(length = 500)
+    private String pushPrivateKey;
 
     public boolean hasMail() {
         return mailHost != null;

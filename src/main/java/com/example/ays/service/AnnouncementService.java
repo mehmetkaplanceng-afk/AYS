@@ -21,6 +21,7 @@ public class AnnouncementService {
     private final AnnouncementRepository announcementRepository;
     private final MembershipRepository membershipRepository;
     private final MailQueue mailQueue;
+    private final PushService pushService;
 
     @Transactional(readOnly = true)
     public List<AnnouncementResponse> findAll(BuildingAccess access) {
@@ -43,10 +44,12 @@ public class AnnouncementService {
                 .authorName(access.user().getFullName())
                 .createdAt(LocalDateTime.now())
                 .build());
+        List<Membership> recipients = membershipRepository.findAllByBuildingId(access.buildingId()).stream()
+                .filter(m -> m.isApproved() && !m.getUser().getId().equals(access.user().getId())).toList();
+        pushService.send(recipients.stream().map(m -> m.getUser().getId()).toList(), access.building(),
+                announcement.getTitle(), announcement.getBody(), "duyurular");
         if (request.isSendEmail()) {
-            membershipRepository.findAllByBuildingId(access.buildingId()).stream()
-                    .filter(m -> m.isApproved() && !m.getUser().getId().equals(access.user().getId()))
-                    .forEach(m -> mailQueue.send(m.getUser().getEmail(), access.building().getName() + ": " + announcement.getTitle(),
+            recipients.forEach(m -> mailQueue.send(m.getUser().getEmail(), access.building().getName() + ": " + announcement.getTitle(),
                             announcement.getBody() + "\n\n" + announcement.getAuthorName() + "\n" + mailQueue.baseUrl(), () -> { }));
         }
         return describe(announcement, false);

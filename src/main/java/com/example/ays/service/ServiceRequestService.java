@@ -18,6 +18,7 @@ import java.util.List;
 public class ServiceRequestService {
 
     private final ServiceRequestRepository serviceRequestRepository;
+    private final PushService pushService;
 
     /** Yönetici apartmandaki bütün talepleri, sakin yalnızca kendininkileri görür. */
     @Transactional(readOnly = true)
@@ -30,6 +31,10 @@ public class ServiceRequestService {
     @Transactional
     public ServiceRequest create(BuildingAccess access, ServiceRequestCreateRequest request) {
         LocalDateTime now = LocalDateTime.now();
+        if (!access.isManager()) {
+            pushService.sendToManagers(access.building(), "Yeni talep: " + request.getTitle().trim(),
+                    access.user().getFullName() + " bir talep oluşturdu.", "talepler");
+        }
         return serviceRequestRepository.save(ServiceRequest.builder()
                 .building(access.building())
                 .user(access.user())
@@ -50,6 +55,14 @@ public class ServiceRequestService {
         serviceRequest.setStatus(request.getStatus());
         serviceRequest.setReply(request.getReply() == null || request.getReply().isBlank() ? null : request.getReply().trim());
         serviceRequest.setUpdatedAt(LocalDateTime.now());
+        if (!serviceRequest.getUser().getId().equals(access.user().getId())) {
+            pushService.send(List.of(serviceRequest.getUser().getId()), access.building(), "Talebiniz güncellendi",
+                    serviceRequest.getTitle() + ": " + switch (serviceRequest.getStatus()) {
+                        case OPEN -> "yeniden açıldı.";
+                        case IN_PROGRESS -> "üzerinde çalışılıyor.";
+                        case DONE -> "çözüldü.";
+                    }, "talepler");
+        }
         return serviceRequestRepository.save(serviceRequest);
     }
 }

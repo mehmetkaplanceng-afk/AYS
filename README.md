@@ -12,6 +12,7 @@
 - [Teknoloji Yığını](#teknoloji-yığını)
 - [Proje Yapısı](#proje-yapısı)
 - [Kurulum ve Çalıştırma](#kurulum-ve-çalıştırma)
+- [Telefona Kurulum](#telefona-kurulum)
 - [Rol Tabanlı Erişim](#rol-tabanlı-erişim)
 - [API Dokümantasyonu](#api-dokümantasyonu)
 - [Geliştirme Notları](#geliştirme-notları)
@@ -25,6 +26,8 @@
 - 🏘️ **Birden Çok Apartman** — Her apartmanın dairesi, aidatı, gideri, hesabı, duyurusu ve yöneticisi ayrıdır; menüden apartman seçilir. Bir kişi birden çok apartmana üye olabilir.
 - 📣 **Duyurular** — Yönetici duyuru yayınlar, isterse e-postayla da gönderir; okunmayanlar menüde sayıyla görünür.
 - 🏢 **Daire Planı** — Daireler kat kat görünür. Sakin planda kendisinin ve yöneticinin dairesini ayırt eder, başkalarının ödeme durumunu göremez.
+- 📲 **Telefona Kurulum** — Mağaza gerekmeden siteden Android ve iPhone'a kurulur, tarayıcı çubuğu olmadan açılır; bağlantı yokken bilgi ekranı gösterir.
+- 🔔 **Telefon Bildirimleri** — Duyuru, ödeme onayı, talep ve aidat hatırlatması uygulama kapalıyken de gelir. İçerik şifreli gider; tutar, hatırlatma bildirimine yazılmaz.
 - 🔑 **Şifre Değiştirme** — Her kullanıcı kendi şifresini değiştirebilir; diğer cihazlardaki oturumları kapanır.
 - 📧 **Şifremi Unuttum** — E-postayla 30 dakika geçerli, tek kullanımlık şifre yenileme bağlantısı gönderilir.
 - 🤖 **Google reCAPTCHA** — Giriş, kayıt ve şifremi unuttum formlarında robot doğrulaması.
@@ -40,7 +43,7 @@
 - 📒 **Hesap Hareketleri** — Her hesabın giriş, çıkış ve iptal kayıtları; tarih ve tutara göre süzme.
 - 📋 **Aidat Yönetimi** — Daire bazında aidat tahakkuku, hesap seçerek ödeme alma; tablo, yıllık çizelge ve daire görünümü. Çizelgede aidatlar son ödeme tarihinin ayına göre yerleştirilir.
 - 🧾 **Toplu Aidat** — Bütün dairelere tek seferde, 12 aya kadar aidat ekleme; o ay aidatı olan daire atlanır.
-- ⏰ **Aidat Hatırlatma** — Son ödemeye 3 gün kala ve gecikince haftada bir e-posta. Apartman bilgilerinden açılır, kapalı gelir; e-posta ayarı gerektirir.
+- ⏰ **Aidat Hatırlatma** — Son ödemeye 3 gün kala ve gecikince haftada bir e-posta ve telefon bildirimi. Apartman bilgilerinden açılır, kapalı gelir.
 - 🛠️ **Arıza ve Talepler** — Sakinlerin bildirdiği sorunları durum ve yanıtla takip etme.
 - 📁 **Belgeler** — Karar, sözleşme ve fatura arşivi (dosya başına 10 MB); belge herkese veya yalnızca yönetime açılır.
 - 💸 **Gider Yönetimi** — Kategori bazlı gider girişi, seçili hesaptan otomatik bakiye düşümü.
@@ -102,6 +105,8 @@ AYS/
 │       └── resources/
 │           ├── static/
 │           │   ├── index.html                   # Tek sayfalık uygulama
+│           │   ├── manifest.webmanifest, sw.js  # Telefona kurulum, çevrimdışı ekran ve bildirim
+│           │   ├── tanitim.html, gizlilik.html  # Tanıtım ve kişisel veri sayfaları
 │           │   ├── assets/                      # Site simgesi
 │           │   ├── css/                         # Renk ve ölçü değişkenleri, yerleşim, bileşenler, baskı
 │           │   └── js/
@@ -112,6 +117,7 @@ AYS/
 │           └── application.properties           # Uygulama yapılandırması
 ├── data/                                        # H2 kalıcı veritabanı dosyaları (Git'e dahil değil)
 ├── baslat.cmd                                   # Windows'ta uygulamayı başlatır
+├── telefon.cmd                                  # Çalışan uygulamayı geçici https adresiyle telefona açar
 ├── pom.xml
 └── README.md
 ```
@@ -170,7 +176,31 @@ Yönetici olarak giriş yapıp **Ayarlar** bölümünü açın (telefonda alttak
 
 > reCAPTCHA yüzünden kimse giremezse `application.properties` içinde `ays.recaptcha.enabled=false` yapıp uygulamayı yeniden başlatın.
 >
-> İnternete açacaksanız uygulamayı mutlaka HTTPS arkasında çalıştırın. Ters vekil (nginx, Cloudflare Tunnel vb.) kullanıyorsanız `application.properties` dosyasına `server.forward-headers-strategy=native` ekleyin; aksi halde deneme sınırı bütün ziyaretçileri tek adres sayar.
+> İnternete açacaksanız uygulamayı mutlaka HTTPS arkasında çalıştırın. Ters vekil (nginx, Cloudflare Tunnel vb.) aynı bilgisayardaysa ek ayar gerekmez. Başka bir bilgisayardaysa adresini `application.properties` içindeki `server.tomcat.remoteip.internal-proxies` satırına ekleyin; aksi halde deneme sınırı bütün ziyaretçileri tek adres sayar.
+
+---
+
+## Telefona Kurulum
+
+Kurulum ve bildirimler güvenli bağlantı (https) ister. Kendi alan adınız yoksa ücretsiz ve geçici bir adres açabilirsiniz:
+
+1. Bir kez `winget install Cloudflare.cloudflared` komutuyla cloudflared programını kurun.
+2. `baslat.cmd` ile uygulamayı başlatın.
+3. `telefon.cmd` dosyasını açın, çıkan `https://….trycloudflare.com` adresini telefonda açın. Bilgisayarda Edge ile açıp sayfaya sağ tıklayarak QR kodu da oluşturabilirsiniz.
+4. **Android:** Chrome'da ⋮ menüsü, **Uygulamayı yükle**. **iPhone:** Safari'de **Paylaş**, **Ana Ekrana Ekle**.
+5. Uygulamada **Ayarlar** (sakinde **Hesabım**) sayfasından **Bildirimleri aç**. iPhone'da iOS 16.4 veya üstü ve ana ekrandan açılmış uygulama gerekir.
+
+> Bu adres internete açıktır ve yalnızca bilgisayarınız açıkken çalışır. Açmadan önce yönetici şifresinin güçlü olduğundan emin olun. Adres her seferinde değişir; uygulama yeni adresten yeniden kurulur, bildirim yeniden açılır. reCAPTCHA açıksa yeni adres Google'daki alan adlarına eklenmeden giriş yapılamaz.
+
+Kalıcı kullanımda `application.properties` içindeki `ays.push.contact` satırına kendi adresinizi yazın. `gizlilik.html` genel bir metindir; gerçek kişilerin verileriyle kullanmadan önce apartmanın iletişim bilgilerini ekleyip bir uzmana gösterin.
+
+### Sunumda Göstermek İçin
+
+1. `/tanitim.html` sayfasıyla uygulamayı anlatın.
+2. Telefona kurun, sakin olarak girip bildirimleri açın.
+3. Bilgisayardan yönetici olarak duyuru yayınlayın; bildirim telefona düşer.
+4. Telefondan ödeme bildirin, bilgisayardan onaylayın; sonuç telefona gelir.
+5. Daire planını açıp sakinin başkalarının ödeme durumunu göremediğini gösterin.
 
 ---
 
@@ -249,6 +279,10 @@ PUT    /api/requests/{id}              Durum ve yanıt yaz (Yönetici)
 GET    /api/documents                  Belgeler (Üyeler); POST, PUT, DELETE (Yönetici)
 GET    /api/documents/{id}/file        Belgeyi indir
 
+GET    /api/push/key                   Bildirim aboneliği için açık anahtar (Giriş yapan herkes)
+POST   /api/push/subscriptions         Bu cihaza bildirim gönder; DELETE ile kapatılır
+POST   /api/push/test                  Kendi cihazlarına deneme bildirimi gönder
+
 GET    /api/settings                   E-posta ve reCAPTCHA ayarları, şifreler hariç (Admin)
 PUT    /api/settings/mail              Deneme e-postası gönder, çalışırsa kaydet (Admin)
 PUT    /api/settings/recaptcha         Anahtarları dene, çalışırsa kaydet (Admin)
@@ -264,7 +298,7 @@ POST   /api/bank-integrations/top-up   Hesaba para yükle (Yönetici)
 GET    /api/dues                       Aidatları listele (sakin yalnızca kendi dairesininkileri görür)
 POST   /api/dues                       Aidat oluştur (Yönetici)
 POST   /api/dues/bulk                  Bütün dairelere aidat ekle (Yönetici)
-POST   /api/dues/reminders             Gecikenlere e-posta gönder (Yönetici)
+POST   /api/dues/reminders             Gecikenlere e-posta ve bildirim gönder (Yönetici)
 POST   /api/dues/{id}/pay              Aidatı seçilen hesaba tahsil et (Yönetici)
 DELETE /api/dues/{id}                  Aidatı sil, ödenmişse tutarı hesaptan düş (Yönetici)
 
