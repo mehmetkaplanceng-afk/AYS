@@ -186,7 +186,7 @@ Kurulum ve bildirimler güvenli bağlantı (https) ister. Kendi alan adınız yo
 
 1. Bir kez `winget install Cloudflare.cloudflared` komutuyla cloudflared programını kurun.
 2. `baslat.cmd` ile uygulamayı başlatın.
-3. `telefon.cmd` dosyasını açın, çıkan `https://….trycloudflare.com` adresini telefonda açın. Bilgisayarda Edge ile açıp sayfaya sağ tıklayarak QR kodu da oluşturabilirsiniz.
+3. `telefon.cmd` dosyasını açın, çıkan `https://….trycloudflare.com` adresini telefonda açın. Adresin açılması 15 dakikayı bulabilir; `telefon.cmd` penceresini kapatmadan bekleyin. Bilgisayarda Edge ile açıp sayfaya sağ tıklayarak QR kodu da oluşturabilirsiniz.
 4. **Android:** Chrome'da ⋮ menüsü, **Uygulamayı yükle**. **iPhone:** Safari'de **Paylaş**, **Ana Ekrana Ekle**.
 5. Uygulamada **Ayarlar** (sakinde **Hesabım**) sayfasından **Bildirimleri aç**. iPhone'da iOS 16.4 veya üstü ve ana ekrandan açılmış uygulama gerekir.
 

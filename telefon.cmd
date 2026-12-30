@@ -16,6 +16,8 @@ curl -s -o nul http://localhost:8081/ || (
 )
 echo.
 echo  Birazdan asagida trycloudflare.com ile biten bir adres cikar. Telefonda o adresi acin.
+echo  Adresin acilmasi 15 dakikayi bulabilir. Acilmazsa bu pencereyi kapatmadan bekleyin;
+echo  yeniden baslatirsaniz adres degisir ve bekleme bastan baslar.
 echo.
 echo  - Adresi bilen herkes giris ekranini gorebilir. Yonetici sifresi guclu olsun.
 echo  - Adres her seferinde degisir; uygulama telefona yeni adresten yeniden kurulur.
