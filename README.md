@@ -183,6 +183,7 @@ AYS/
 ├── docs/                                        # Bu sayfadaki ekran görüntüleri
 ├── data/                                        # H2 kalıcı veritabanı dosyaları (Git'e dahil değil)
 ├── baslat.cmd                                   # Windows'ta uygulamayı başlatır
+├── sunucu/, sunucuya-gonder.cmd               # Azure sunucusuna kurulum, güncelleme ve yedek
 ├── telefon.cmd                                  # Çalışan uygulamayı geçici https adresiyle telefona açar
 ├── pom.xml
 └── README.md
@@ -259,6 +260,10 @@ Kurulum ve bildirimler güvenli bağlantı (https) ister. Kendi alan adınız yo
 > Bu adres internete açıktır ve yalnızca bilgisayarınız açıkken çalışır. Açmadan önce yönetici şifresinin güçlü olduğundan emin olun. Adres her seferinde değişir; uygulama yeni adresten yeniden kurulur, bildirim yeniden açılır. reCAPTCHA açıksa yeni adres Google'daki alan adlarına eklenmeden giriş yapılamaz.
 
 Kalıcı kullanımda `application.properties` içindeki `ays.push.contact` satırına kendi adresinizi yazın. `gizlilik.html` genel bir metindir; gerçek kişilerin verileriyle kullanmadan önce apartmanın iletişim bilgilerini ekleyip bir uzmana gösterin.
+
+### Kalıcı Adres
+
+Geçici adres yerine AYS'yi Azure'daki küçük bir sunucuya kurabilirsiniz: [Azure'a Kurulum](sunucu/KURULUM.md).
 
 ---
 

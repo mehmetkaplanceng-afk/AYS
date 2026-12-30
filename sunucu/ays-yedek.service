@@ -1,0 +1,6 @@
+[Unit]
+Description=AYS gunluk yedek
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ays-yedek

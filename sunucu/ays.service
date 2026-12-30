@@ -1,0 +1,26 @@
+[Unit]
+Description=AYS - Apartman Yonetim Sistemi
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ays
+WorkingDirectory=/var/lib/ays
+EnvironmentFile=/etc/ays/ays.env
+ExecStart=/usr/bin/java -Xmx384m -XX:+UseSerialGC -Duser.language=tr -Duser.country=TR -Duser.timezone=Europe/Istanbul -Dfile.encoding=UTF-8 -jar /opt/ays/ays.jar
+# Kapanirken Java 143 doner; bu bir hata degildir
+SuccessExitStatus=143
+TimeoutStopSec=40
+Restart=on-failure
+RestartSec=5
+
+# Uygulama yalnizca kendi veri klasorune yazabilir
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ays
+
+[Install]
+WantedBy=multi-user.target

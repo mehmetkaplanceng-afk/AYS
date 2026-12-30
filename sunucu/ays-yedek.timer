@@ -1,0 +1,9 @@
+[Unit]
+Description=AYS yedegini her gece al
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 Europe/Istanbul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

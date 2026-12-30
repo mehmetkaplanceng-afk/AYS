@@ -1,0 +1,4 @@
+# Sunucuda calisan dosyalar Windows satir sonuyla bozulur
+sunucu/*.sh text eol=lf
+sunucu/*.service text eol=lf
+sunucu/*.timer text eol=lf
