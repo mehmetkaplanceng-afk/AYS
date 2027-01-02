@@ -113,12 +113,13 @@ function dragToClose(panel) {
 }
 
 /** Kısa onay sorusu. onConfirm verilirse sonucu bekler, hata olursa pencere açık kalır. */
-export function ask({ title, text, submitLabel, cancelLabel = 'Vazgeç', danger = false, onConfirm }) {
+/** extra: sorunun altına eklenen alanlar; onConfirm panelin öğesini alır. */
+export function ask({ title, text, extra, submitLabel, cancelLabel = 'Vazgeç', danger = false, onConfirm }) {
     return new Promise(resolve => {
         let answer = false;
         openPanel({
             kind: 'modal', title,
-            body: html`<p class="lead">${text}</p><p class="form-error" role="alert"></p>`,
+            body: html`<p class="lead">${text}</p>${extra}<p class="form-error" role="alert"></p>`,
             footer: html`
                 <button type="button" class="btn" data-close>${cancelLabel}</button>
                 <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ok><span>${submitLabel}</span></button>`,
@@ -131,7 +132,7 @@ export function ask({ title, text, submitLabel, cancelLabel = 'Vazgeç', danger 
                     if (panel.busy) return;
                     setBusy(panel, button, true);
                     try {
-                        await onConfirm?.();
+                        await onConfirm?.(element);
                         answer = true;
                         panel.busy = false;
                         panel.close();

@@ -63,6 +63,12 @@ public class DuesController {
         return duesService.payDues(access, id, request);
     }
 
+    @PostMapping("/{id}/cancel-payment")
+    public Dues cancelPayment(BuildingAccess access, @PathVariable Long id) {
+        access.requireManager();
+        return duesService.cancelPayment(access, id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(BuildingAccess access, @PathVariable Long id) {

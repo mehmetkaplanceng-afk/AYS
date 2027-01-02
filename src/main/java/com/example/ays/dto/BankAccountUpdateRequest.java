@@ -16,4 +16,6 @@ public class BankAccountUpdateRequest {
     @NotBlank
     @Size(max = 255)
     private String iban;
+
+    private boolean shownToResidents;
 }

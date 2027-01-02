@@ -3,6 +3,7 @@ package com.example.ays.controller;
 import com.example.ays.dto.AccountTransactionResponse;
 import com.example.ays.dto.BankAccountCreateRequest;
 import com.example.ays.dto.BankAccountUpdateRequest;
+import com.example.ays.dto.PaymentTargetResponse;
 import com.example.ays.entity.BankAccount;
 import com.example.ays.service.BankAccountService;
 import com.example.ays.service.BuildingAccess;
@@ -39,6 +40,12 @@ public class BankAccountController {
     public List<BankAccount> findAll(BuildingAccess access) {
         access.requireManager();
         return bankAccountService.findAll(access);
+    }
+
+    /** Sakinlerin de görebildiği tek hesap bilgisi: ad ve IBAN. */
+    @GetMapping("/payment-targets")
+    public List<PaymentTargetResponse> paymentTargets(BuildingAccess access) {
+        return bankAccountService.paymentTargets(access);
     }
 
     @GetMapping("/{id}")

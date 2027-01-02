@@ -1,6 +1,7 @@
 package com.example.ays.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.Convert;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Entity;
@@ -16,6 +17,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "payment_notifications")
@@ -42,4 +44,12 @@ public class PaymentNotification {
     private String description;
     private LocalDateTime notificationDate;
     private String status; // Bekliyor, Onaylandı, Reddedildi
+
+    /** Sakinin ödediğini bildirdiği aidatlar; seçmediyse boştur. */
+    @Convert(converter = IdListConverter.class)
+    @Builder.Default
+    private List<Long> duesIds = List.of();
+
+    /** Yönetimin sakine yazdığı ret nedeni. */
+    private String rejectReason;
 }

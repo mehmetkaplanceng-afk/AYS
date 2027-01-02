@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 public class PaymentNotificationCreateRequest {
@@ -20,4 +21,9 @@ public class PaymentNotificationCreateRequest {
     @NotBlank
     @Size(max = 255)
     private String description;
+
+    /** Ödenen aidatlar. Seçildiyse toplamları tutara eşit olmalıdır. */
+    @NotNull
+    @Size(max = 24)
+    private List<@NotNull Long> duesIds = List.of();
 }

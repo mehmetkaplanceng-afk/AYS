@@ -6,6 +6,7 @@ import com.example.ays.entity.PaymentNotification;
 import com.example.ays.enums.TransactionType;
 import com.example.ays.exception.ConflictException;
 import com.example.ays.exception.ResourceNotFoundException;
+import com.example.ays.repository.BuildingRepository;
 import com.example.ays.repository.PaymentNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -13,8 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,9 +32,19 @@ public class PaymentNotificationService {
     private final DuesService duesService;
     private final LedgerService ledgerService;
     private final PushService pushService;
+    private final BuildingRepository buildingRepository;
 
     @Transactional
     public PaymentNotification create(PaymentNotificationCreateRequest request, BuildingAccess access) {
+        List<Long> duesIds = request.getDuesIds().stream().distinct().sorted().toList();
+        if (!duesIds.isEmpty()) {
+            // Aynı anda gelen iki bildirim aynı aidatı iki kez bildiremesin
+            buildingRepository.findWithLockById(access.buildingId());
+            duesService.checkReported(access, duesIds, request.getAmount());
+            if (!Collections.disjoint(reportedDues(access.buildingId()), duesIds)) {
+                throw new ConflictException("Bu aidat için onay bekleyen bir bildirim zaten var.");
+            }
+        }
         PaymentNotification notification = PaymentNotification.builder()
                 .building(access.building())
                 .user(access.user())
@@ -38,6 +52,7 @@ public class PaymentNotificationService {
                 .description(request.getDescription())
                 .notificationDate(LocalDateTime.now())
                 .status(PENDING)
+                .duesIds(duesIds)
                 .build();
         pushService.sendToManagers(access.building(), "Yeni ödeme bildirimi",
                 access.user().getFullName() + ", " + money(request.getAmount()) + " ödediğini bildirdi.", "bildirimler");
@@ -62,10 +77,12 @@ public class PaymentNotificationService {
     }
 
     @Transactional
-    public PaymentNotification reject(BuildingAccess access, Long id) {
+    public PaymentNotification reject(BuildingAccess access, Long id, String reason) {
         PaymentNotification notification = findPendingForUpdate(access, id);
         notification.setStatus(REJECTED);
-        tellSender(access, notification, "Ödeme bildiriminiz reddedildi", " hesaba işlenmedi. Nedenini yönetime sorabilirsiniz.");
+        notification.setRejectReason(reason == null || reason.isBlank() ? null : reason.trim());
+        tellSender(access, notification, "Ödeme bildiriminiz reddedildi", " hesaba işlenmedi. "
+                + (notification.getRejectReason() == null ? "Nedenini yönetime sorabilirsiniz." : "Neden: " + notification.getRejectReason()));
         return paymentNotificationRepository.save(notification);
     }
 
@@ -75,6 +92,23 @@ public class PaymentNotificationService {
             return paymentNotificationRepository.findAllByBuildingIdOrderByNotificationDateDesc(access.buildingId());
         }
         return paymentNotificationRepository.findAllByBuildingIdAndUserIdOrderByNotificationDateDesc(access.buildingId(), access.user().getId());
+    }
+
+    /** Gönderen, sonuçlanmamış bildirimini geri çekebilir. */
+    @Transactional
+    public void withdraw(BuildingAccess access, Long id) {
+        PaymentNotification notification = findPendingForUpdate(access, id);
+        if (!notification.getUser().getId().equals(access.user().getId())) {
+            throw new ResourceNotFoundException("Bildirim bulunamadı: " + id);
+        }
+        paymentNotificationRepository.delete(notification);
+    }
+
+    /** Ödendiği bildirilmiş, yönetim onayı bekleyen aidatlar. */
+    @Transactional(readOnly = true)
+    public Set<Long> reportedDues(Long buildingId) {
+        return paymentNotificationRepository.findAllByBuildingIdAndStatus(buildingId, PENDING).stream()
+                .flatMap(notification -> notification.getDuesIds().stream()).collect(Collectors.toSet());
     }
 
     private void tellSender(BuildingAccess access, PaymentNotification notification, String title, String result) {

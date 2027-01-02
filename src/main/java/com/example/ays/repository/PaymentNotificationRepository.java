@@ -23,6 +23,8 @@ public interface PaymentNotificationRepository extends JpaRepository<PaymentNoti
     List<PaymentNotification> findAllByBuildingIdOrderByNotificationDateDesc(Long buildingId);
     List<PaymentNotification> findAllByBuildingIdAndUserIdOrderByNotificationDateDesc(Long buildingId, Long userId);
 
+    List<PaymentNotification> findAllByBuildingIdAndStatus(Long buildingId, String status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PaymentNotification> findWithLockByIdAndBuildingId(Long id, Long buildingId);
 }

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -34,6 +36,9 @@ public class LedgerService {
         BankAccount account = bankAccountRepository.findWithLockByIdAndBuildingId(bankAccountId, buildingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Banka hesabı bulunamadı: " + bankAccountId));
 
+        if (!isLira(account)) {
+            throw new IllegalArgumentException("Aidat ve giderler yalnızca TL hesaplara işlenir: " + account.getAccountName());
+        }
         if (type == TransactionType.EXPENSE) {
             if (account.getBalance().compareTo(amount) < 0) {
                 throw new InsufficientBalanceException("Hesapta yeterli bakiye yok: " + account.getAccountName());
@@ -50,6 +55,11 @@ public class LedgerService {
                 .description(description.substring(0, Math.min(description.length(), MAX_DESCRIPTION_LENGTH)))
                 .transactionDate(LocalDateTime.now())
                 .build());
+    }
+
+    /** Tutarlar TL'dir; kur bilinmeden döviz hesabının bakiyesine eklenemez. */
+    static boolean isLira(BankAccount account) {
+        return Set.of("TRY", "TL", "₺").contains(account.getCurrency().trim().toUpperCase(Locale.ROOT));
     }
 
     /** Hareketi silmek yerine ters kaydını ekler; hesap geçmişi bakiyeyle tutarlı kalır. */

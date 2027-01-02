@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 import java.util.Set;
+import java.util.function.Function;
 import com.example.ays.dto.DuesBulkResponse;
 import com.example.ays.dto.DuesBulkRequest;
 import com.example.ays.repository.BuildingRepository;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -108,12 +110,49 @@ public class DuesService {
         }
 
         BigDecimal total = selected.stream().map(Dues::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (total.compareTo(paidAmount) != 0) {
-            throw new IllegalArgumentException(String.format(TURKISH,
-                    "Seçilen aidatların toplamı (%,.2f ₺) bildirilen tutara (%,.2f ₺) eşit olmalı.", total, paidAmount));
-        }
+        requireEqual(total, paidAmount);
 
         selected.forEach(dues -> markAsPaid(dues, bankAccountId));
+    }
+
+    /** Yanlış alınan ödemeyi iptal eder; aidat yeniden ödenmemiş olur, tutar hesaptan geri düşülür. */
+    @Transactional
+    public Dues cancelPayment(BuildingAccess access, Long id) {
+        Dues dues = findForUpdate(access, id);
+        if (dues.getStatus() != PaymentStatus.PAID) {
+            throw new ConflictException("Bu aidat zaten ödenmemiş.");
+        }
+        ledgerService.reverse(dues.getBankTransaction());
+        dues.setBankTransaction(null);
+        dues.setStatus(PaymentStatus.UNPAID);
+        return duesRepository.save(dues);
+    }
+
+    /** Sakinin "ödedim" dediği aidatlar kendi dairesinin olmalı ve bildirilen tutarı tam karşılamalıdır. */
+    @Transactional(readOnly = true)
+    public void checkReported(BuildingAccess access, List<Long> duesIds, BigDecimal amount) {
+        Map<Long, Dues> own = duesRepository.findAllByBuildingId(access.buildingId()).stream()
+                .filter(dues -> ApartmentService.same(dues.getApartmentNo(), access.apartmentNo()))
+                .collect(Collectors.toMap(Dues::getId, Function.identity()));
+        BigDecimal total = BigDecimal.ZERO;
+        for (Long id : duesIds) {
+            Dues dues = own.get(id);
+            if (dues == null) {
+                throw new ResourceNotFoundException("Aidat bulunamadı: " + id);
+            }
+            if (dues.getStatus() == PaymentStatus.PAID) {
+                throw new ConflictException("Seçtiğiniz aidatlardan biri zaten ödenmiş.");
+            }
+            total = total.add(dues.getAmount());
+        }
+        requireEqual(total, amount);
+    }
+
+    private static void requireEqual(BigDecimal total, BigDecimal amount) {
+        if (total.compareTo(amount) != 0) {
+            throw new IllegalArgumentException(String.format(TURKISH,
+                    "Seçilen aidatların toplamı (%,.2f ₺) bildirilen tutara (%,.2f ₺) eşit olmalı.", total, amount));
+        }
     }
 
     /** Ödenmiş bir aidat silinirse tahsil edilen tutar hesaptan geri düşülür. */

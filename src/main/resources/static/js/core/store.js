@@ -4,7 +4,8 @@ import { toKurus, today, fold, byText, daysBetween } from './format.js';
 const ENDPOINTS = {
     notifications: '/api/notifications', dues: '/api/dues', expenses: '/api/expenses',
     accounts: '/api/bank-accounts', users: '/api/users', me: '/api/users/me', settings: '/api/settings',
-    units: '/api/apartments', announcements: '/api/announcements', requests: '/api/requests', documents: '/api/documents'
+    units: '/api/apartments', announcements: '/api/announcements', requests: '/api/requests', documents: '/api/documents',
+    targets: '/api/bank-accounts/payment-targets'
 };
 const FRESH_MS = 20_000;
 
@@ -111,6 +112,9 @@ export function apartments(dues = []) {
     }
     return [...groups.values()].sort((a, b) => byText(a.name, b.name));
 }
+
+/** Sakinin ödediğini bildirdiği, yönetimin henüz sonuçlandırmadığı aidat mı. */
+export const isReported = due => !isPaid(due) && (store.lists.notifications || []).some(n => isPending(n) && n.duesIds?.includes(due.id));
 
 // ---------- Kişilerin daireleri ----------
 /** Oturumdaki kişinin bu apartmandaki dairesi; atanmadıysa boş metin. */

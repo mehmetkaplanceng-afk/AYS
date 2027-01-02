@@ -1,6 +1,7 @@
 package com.example.ays.controller;
 
 import com.example.ays.dto.NotificationApproveRequest;
+import com.example.ays.dto.NotificationRejectRequest;
 import com.example.ays.dto.PaymentNotificationCreateRequest;
 import com.example.ays.entity.PaymentNotification;
 import com.example.ays.service.BuildingAccess;
@@ -8,6 +9,7 @@ import com.example.ays.service.PaymentNotificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,8 +46,15 @@ public class PaymentNotificationController {
     }
 
     @PostMapping("/{id}/reject")
-    public PaymentNotification reject(BuildingAccess access, @PathVariable Long id) {
+    public PaymentNotification reject(BuildingAccess access, @PathVariable Long id,
+                                      @Valid @RequestBody(required = false) NotificationRejectRequest request) {
         access.requireManager();
-        return paymentNotificationService.reject(access, id);
+        return paymentNotificationService.reject(access, id, request == null ? null : request.getReason());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withdraw(BuildingAccess access, @PathVariable Long id) {
+        paymentNotificationService.withdraw(access, id);
     }
 }

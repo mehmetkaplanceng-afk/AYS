@@ -11,7 +11,7 @@ Tarayıcıda çalışır, Android ve iPhone'a siteden kurulur, telefona bildirim
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-0f6b5c)
 ![Vanilla JavaScript](https://img.shields.io/badge/JavaScript-çatısız-b58449)
 ![PWA](https://img.shields.io/badge/PWA-kurulabilir-0f6b5c)
-![110 test](https://img.shields.io/badge/test-110-3c9a72)
+![120 test](https://img.shields.io/badge/test-120-3c9a72)
 
 [Özellikler](#özellikler) · [Ekran görüntüleri](#ekran-görüntüleri) · [Hızlı başlangıç](#hızlı-başlangıç) · [Telefona kurulum](#telefona-kurulum) · [API](#api-dokümantasyonu)
 
@@ -104,7 +104,7 @@ mvn spring-boot:run        # Windows'ta: .\baslat.cmd
 - 🖨️ **Raporlar** — Gider, aidat, geciken aidat ve yıllık çizelge raporları; A4 yazdırma, yöneticiler için CSV indirme.
 
 ### Yönetici (Admin) Paneli
-- 🏦 **Banka Hesabı & Kasa Yönetimi** — Apartman adına hesap ve kasa tanımlama, düzenleme, IBAN ve bakiye takibi.
+- 🏦 **Banka Hesabı & Kasa Yönetimi** — Apartman adına hesap ve kasa tanımlama, düzenleme, IBAN ve bakiye takibi. Seçilen hesabın yalnızca adı ve IBAN'ı sakinlere gösterilir.
 - 📒 **Hesap Hareketleri** — Her hesabın giriş, çıkış ve iptal kayıtları; tarih ve tutara göre süzme.
 - 📋 **Aidat Yönetimi** — Daire bazında aidat tahakkuku, hesap seçerek ödeme alma; tablo, yıllık çizelge ve daire görünümü. Çizelgede aidatlar son ödeme tarihinin ayına göre yerleştirilir.
 - 🧾 **Toplu Aidat** — Bütün dairelere tek seferde, 12 aya kadar aidat ekleme; o ay aidatı olan daire atlanır.
@@ -113,12 +113,12 @@ mvn spring-boot:run        # Windows'ta: .\baslat.cmd
 - 📁 **Belgeler** — Karar, sözleşme ve fatura arşivi (dosya başına 10 MB); belge herkese veya yalnızca yönetime açılır.
 - 💸 **Gider Yönetimi** — Kategori bazlı gider girişi, seçili hesaptan otomatik bakiye düşümü.
 - ✅ **Ödeme Bildirimi Onay Sistemi** — Onaylarken paranın girdiği hesap ve ödemeyle kapanan aidatlar seçilir; hesap bakiyesi ve aidat durumu birlikte güncellenir.
-- ↩️ **Yanlış Kaydı Geri Alma** — Silinen giderin tutarı hesaba geri eklenir, silinen ödenmiş aidatın tutarı hesaptan geri düşülür.
+- ↩️ **Yanlış Kaydı Geri Alma** — Yanlış alınan ödeme, aidat silinmeden iptal edilir. Silinen giderin tutarı hesaba geri eklenir, silinen ödenmiş aidatın tutarı hesaptan geri düşülür.
 - 👥 **Kullanıcı Yönetimi** — Katılma isteklerini onaylama, yönetici yetkisi verme, kişileri dairelerine bağlama ve şifresini unutanlara yeni şifre belirleme. Yöneticinin oturduğu daire listelerde işaretli görünür.
 - 🔒 **Swagger UI Koruması** — API dokümantasyonuna sadece oturum açmış admin kullanıcıları erişebilir (çerez tabanlı token doğrulama).
 
 ### Kullanıcı (Site Sakini) Paneli
-- 📢 **Ödeme Bildirimi Gönderme** — Tutar ve açıklama girerek yönetime ödeme bildirimi iletme.
+- 📢 **Ödeme Bildirimi Gönderme** — Yatırılacak IBAN'ı görme, ödenen aidatları seçerek yönetime bildirme, onaylanmadan geri çekme; reddedilirse nedenini görme.
 - 📊 **Kendi Aidatlarını Görüntüleme** — Yalnızca yöneticinin atadığı dairenin aidatları görünür; diğer dairelerin kayıtları sunucudan hiç gönderilmez.
 - 📉 **Giderleri Görüntüleme** — Apartman ortak giderlerini salt okunur olarak izleme.
 - 🛠️ **Arıza ve Talep Bildirme** — Bildirilen sorunu yalnızca gönderen ve yönetim görür.
@@ -356,6 +356,7 @@ DELETE /api/settings/{mail|recaptcha}  Özelliği kapat, bilgileri sil (Admin)
 
 GET    /api/bank-accounts              Banka hesaplarını listele (Yönetici)
 POST   /api/bank-accounts              Yeni hesap ekle (Yönetici)
+GET    /api/bank-accounts/payment-targets  Aidatın yatırılacağı hesapların adı ve IBAN'ı
 PUT    /api/bank-accounts/{id}         Hesap adını ve IBAN'ı düzenle (Yönetici)
 GET    /api/bank-accounts/{id}/transactions  Hesap hareketleri (Yönetici)
 DELETE /api/bank-accounts/{id}         Hareket görmemiş hesabı sil (Yönetici)
@@ -366,6 +367,7 @@ POST   /api/dues                       Aidat oluştur (Yönetici)
 POST   /api/dues/bulk                  Bütün dairelere aidat ekle (Yönetici)
 POST   /api/dues/reminders             Gecikenlere e-posta ve bildirim gönder (Yönetici)
 POST   /api/dues/{id}/pay              Aidatı seçilen hesaba tahsil et (Yönetici)
+POST   /api/dues/{id}/cancel-payment   Alınan ödemeyi iptal et (Yönetici)
 DELETE /api/dues/{id}                  Aidatı sil, ödenmişse tutarı hesaptan düş (Yönetici)
 
 GET    /api/expenses                   Giderleri listele (Giriş yapan herkes)
@@ -374,6 +376,7 @@ DELETE /api/expenses/{id}              Gideri sil, tutarı hesaba geri ekle (Yö
 
 GET    /api/notifications              Bildirimleri listele (sakin yalnızca kendininkileri görür)
 POST   /api/notifications              Ödeme bildirimi gönder (User)
+DELETE /api/notifications/{id}         Onay bekleyen bildirimi geri çek (Gönderen)
 POST   /api/notifications/{id}/approve Bildirimi onayla, tutarı hesaba işle (Yönetici)
 POST   /api/notifications/{id}/reject  Bildirimi reddet (Yönetici)
 ```

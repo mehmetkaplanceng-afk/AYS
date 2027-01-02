@@ -1,5 +1,7 @@
 package com.example.ays.entity;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import jakarta.persistence.FetchType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
@@ -52,6 +54,11 @@ public class BankAccount {
 
     @Column(nullable = false, length = 3)
     private String currency;
+
+    /** Sakinler aidatlarını bu hesaba yatırır; adı ve IBAN'ı onlara da gösterilir. */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean shownToResidents;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

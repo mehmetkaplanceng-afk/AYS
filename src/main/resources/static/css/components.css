@@ -77,6 +77,11 @@ input:disabled { opacity: .5; cursor: not-allowed; }
 .choice label:last-of-type { border-radius: 0 0 var(--r-m) var(--r-m); border-top: 0; }
 .choice label:has(:checked) { background: var(--primary-soft); }
 .choice small { display: block; margin-top: 1px; }
+/* Sakinin ödeme yapacağı hesaplar */
+.pay-to { margin-bottom: 20px; border-top: 1px solid var(--line); }
+.pay-to li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pay-to div { min-width: 0; }
+.pay-to small { display: block; overflow-wrap: anywhere; }
 .check-list { border-top: 1px solid var(--line); }
 .check { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .check > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }

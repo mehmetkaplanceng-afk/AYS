@@ -1,5 +1,5 @@
 import { html, setHtml, $, debounce } from '../core/html.js';
-import { allUnits, apartments, dueState, find, groupState, homeKind, isManager, isFresh, isOverdue, isPaid, lateDays, load, mutate, myUnit, peopleOf, store } from '../core/store.js';
+import { allUnits, apartments, dueState, find, groupState, homeKind, isManager, isFresh, isOverdue, isPaid, isReported, lateDays, load, mutate, myUnit, peopleOf, store } from '../core/store.js';
 import { byText, date, daysBetween, fold, money, monthName, monthOf, parseMoney, shiftMonth, shortMoney, sum, thisMonth, today } from '../core/format.js';
 import { api } from '../core/api.js';
 import { icon } from '../ui/icons.js';
@@ -9,6 +9,7 @@ import { accountField, bindBalancePreview, field, openForm } from '../ui/forms.j
 import { bindMonthPicker, monthPicker, notReady, pageHead, segments, stateBadge, STATES } from '../ui/parts.js';
 import { Table } from '../ui/table.js';
 import { createAccount } from './accounts.js';
+import { reportPayment } from './notifications.js';
 import { addUnits, planGrid, planNote } from './building.js';
 import { go } from '../router.js';
 
@@ -41,7 +42,7 @@ export const homeLabel = unit => homeKind(unit) ? `, ${HOME[homeKind(unit)][1].t
 
 export const duesView = {
     lists: ['dues', 'users', 'units'],
-    residentLists: ['dues', 'me', 'units'],
+    residentLists: ['dues', 'me', 'units', 'notifications'],
     mount(root, sub) {
         const tabs = [['tablo', 'Tablo', 'table'], ['cizelge', 'Yıllık çizelge', 'calendar'], ...(isManager() ? [['daireler', 'Daireler', 'grid']] : [])];
         const mode = tabs.some(([id]) => id === sub) ? sub : 'tablo';
@@ -101,14 +102,15 @@ function mountTable(box) {
     const table = new Table($('[data-table]', box), {
         id: 'dues', unit: 'aidat', sort: { key: 'date', desc: true },
         columns: [
-            { key: 'unit', label: 'Daire', cell: d => html`<strong>${d.apartmentNo}</strong>${homeTag(d.apartmentNo)}`, sort: d => d.apartmentNo, main: true },
+            isManager() ? { key: 'unit', label: 'Daire', cell: d => html`<strong>${d.apartmentNo}</strong>${homeTag(d.apartmentNo)}`, sort: d => d.apartmentNo, main: true }
+                : { key: 'unit', label: 'Dönem', cell: d => html`<strong>${monthName(monthOf(d.dueDate))}</strong>`, sort: d => d.dueDate, main: true },
             { key: 'date', label: 'Son ödeme', cell: d => date(d.dueDate), sort: d => d.dueDate },
-            { key: 'status', label: 'Durum', cell: d => stateBadge(dueState(d)), sort: d => STATES[dueState(d)][0] },
+            { key: 'status', label: 'Durum', cell: d => html`${stateBadge(dueState(d))}${isReported(d) && html` <small>Bildirildi</small>`}`, sort: d => STATES[dueState(d)][0] },
             { key: 'late', label: 'Gecikme', cell: d => isOverdue(d) ? `${lateDays(d)} gün` : '', sort: d => isOverdue(d) ? lateDays(d) : 0, optional: true },
             { key: 'amount', label: 'Tutar', cell: d => money(d.kurus), sort: d => d.kurus, align: 'end', foot: rows => money(sum(rows)) }
         ],
         onRow: (due, rows) => openDue(due, rows), rowLabel: d => `${d.apartmentNo} aidatını aç`,
-        rowClass: d => `${isFresh('dues', d.id) ? 'fresh' : ''} ${homeKind(d.apartmentNo) ? 'is-home' : ''}`,
+        rowClass: d => `${isFresh('dues', d.id) ? 'fresh' : ''} ${isManager() && homeKind(d.apartmentNo) ? 'is-home' : ''}`,
         action: isManager() ? { label: 'Ödeme al', when: d => !isPaid(d), run: collect } : null
     });
 
@@ -326,16 +328,33 @@ export function openDue(shown, rows = []) {
                 ${people.length > 0 && html`<div><dt>Kayıtlı kişiler</dt><dd>${people.map(u => u.role !== 'RESIDENT' ? `${u.fullName} (yönetici)` : u.fullName).join(', ')}</dd></div>`}
                 <div><dt>Son ödeme tarihi</dt><dd>${date(due.dueDate, 'long')}</dd></div>
                 ${!isPaid(due) && html`<div><dt>${left < 0 ? 'Gecikme' : 'Kalan süre'}</dt><dd>${left < 0 ? `${-left} gün` : left === 0 ? 'Bugün son gün' : `${left} gün`}</dd></div>`}
+                ${isReported(due) && html`<div><dt>Ödeme bildirimi</dt><dd>Yönetim onayı bekliyor</dd></div>`}
             </dl>
             ${others.length > 0 && html`<h3 class="section-title">Dairenin diğer aidatları</h3>${dueList(others.slice(0, 12))}`}`,
-        footer: isManager() && html`
+        footer: isManager() ? html`
             <button type="button" class="btn btn-quiet-danger" data-delete>${icon('trash')}<span>Sil</span></button>
-            ${!isPaid(due) && html`<button type="button" class="btn btn-primary" data-collect>Ödeme al</button>`}`,
+            ${isPaid(due) ? html`<button type="button" class="btn" data-undo>${icon('undo')}<span>Ödemeyi geri al</span></button>`
+                : html`<button type="button" class="btn btn-primary" data-collect>Ödeme al</button>`}`
+            : !isPaid(due) && !isReported(due) && html`<button type="button" class="btn btn-primary" data-report>Ödeme bildir</button>`,
         onMount(element) {
             bindDueList(element, () => panel);
             $('[data-collect]', element)?.addEventListener('click', () => {
                 panel.close();
                 collect(due);
+            });
+            $('[data-report]', element)?.addEventListener('click', () => {
+                panel.close();
+                reportPayment(due);
+            });
+            $('[data-undo]', element)?.addEventListener('click', async () => {
+                const done = await ask({
+                    title: 'Ödeme geri alınsın mı?', danger: true, submitLabel: 'Ödemeyi geri al',
+                    text: `${due.apartmentNo} için bu aidat yeniden ödenmemiş olur. ${money(due.kurus)} hesaptan geri düşülür ve hesap hareketlerine iptal kaydı eklenir.`,
+                    onConfirm: () => mutate('POST', `/api/dues/${due.id}/cancel-payment`, undefined, ['dues', 'accounts'], `dues:${due.id}`)
+                });
+                if (!done) return;
+                panel.close();
+                toast('Ödeme geri alındı.');
             });
             $('[data-delete]', element)?.addEventListener('click', async () => {
                 const done = await ask({

@@ -1,18 +1,20 @@
 import { html, setHtml, $, $$, debounce } from '../core/html.js';
-import { dueState, find, isManager, isFresh, isPaid, isPending, load, mutate, myUnit, store } from '../core/store.js';
-import { byText, date, fold, money, monthName, monthOf, sum, thisMonth } from '../core/format.js';
+import { dueState, find, isManager, isFresh, isPaid, isPending, isReported, load, mutate, myUnit, store } from '../core/store.js';
+import { byText, date, fold, ibanText, isIban, money, monthName, monthOf, sum, toDecimal } from '../core/format.js';
+import { ApiError } from '../core/api.js';
 import { icon } from '../ui/icons.js';
 import { empty } from '../ui/art.js';
 import { ask, openPanel, setBusy, toast } from '../ui/overlay.js';
 import { accountField, bindBalancePreview, field, openForm, showError, showSuccess, validate } from '../ui/forms.js';
 import { notReady, noticeBadge, pageHead, segments, stateBadge } from '../ui/parts.js';
 import { Table } from '../ui/table.js';
+import { copyIban } from './accounts.js';
 import { hasAccount } from './dues.js';
 import { go } from '../router.js';
 
 let tab = null;
 let query = '';
-const TABS = [['Bekliyor', 'Bekleyenler'], ['Onaylandı', 'Onaylananlar'], ['Reddedildi', 'Reddedilenler'], ['all', 'Tümü']];
+const TABS = [['all', 'Tümü'], ['Bekliyor', 'Bekleyenler'], ['Onaylandı', 'Onaylananlar'], ['Reddedildi', 'Reddedilenler']];
 const senderOf = n => n.user?.fullName || 'Bilinmeyen kullanıcı';
 
 export const notificationsView = {
@@ -99,8 +101,19 @@ export function openNotification(shown, rows = []) {
                 <li class="done">${icon('check')}<div><strong>Bildirim gönderildi</strong><span>${date(notification.notificationDate, 'time')}</span></div></li>
                 <li class="${done ? (approved ? 'done' : 'bad') : 'now'}">${icon(done ? (approved ? 'check' : 'close') : 'clock')}<div>
                     <strong>${done ? (approved ? 'Yönetim onayladı' : 'Yönetim reddetti') : 'Yönetim onayı bekleniyor'}</strong>
-                    <span>${done ? (approved ? 'Tutar apartman hesabına işlendi.' : 'Tutar hesaba işlenmedi. Nedenini yönetime sorabilirsiniz.') : 'Yönetim ödemeyi kontrol ettiğinde sonuç burada görünür.'}</span></div></li>
-            </ol>`
+                    <span>${done ? (approved ? 'Tutar apartman hesabına işlendi.' : notification.rejectReason ? `Neden: ${notification.rejectReason}` : 'Tutar hesaba işlenmedi. Nedenini yönetime sorabilirsiniz.') : 'Yönetim ödemeyi kontrol ettiğinde sonuç burada görünür.'}</span></div></li>
+            </ol>`,
+        footer: !done && !isManager() && html`<button type="button" class="btn btn-quiet-danger" data-withdraw>${icon('undo')}<span>Bildirimi geri çek</span></button>`,
+        onMount: (element, panel) => $('[data-withdraw]', element)?.addEventListener('click', async () => {
+            const withdrawn = await ask({
+                title: 'Bildirim geri çekilsin mi?', danger: true, submitLabel: 'Geri çek',
+                text: `${money(notification.kurus)} tutarındaki bildirim silinir. Doğru bilgilerle yeniden bildirebilirsiniz.`,
+                onConfirm: () => mutate('DELETE', `/api/notifications/${notification.id}`, undefined, ['notifications'])
+            });
+            if (!withdrawn) return;
+            panel.close();
+            toast('Bildirim geri çekildi.');
+        })
     });
 }
 
@@ -111,12 +124,14 @@ function review(notification, rows) {
     const step = offset => index >= 0 && rows[index + offset] ? () => openNotification(rows[index + offset], rows) : null;
     // Gönderenin kendi dairesi ve bildirilen tutara eşit aidatlar üstte görünür
     const home = find('users', notification.user?.id)?.apartmentNo;
+    const reported = d => notification.duesIds?.includes(d.id);
     const own = d => !!home && fold(d.apartmentNo) === fold(home);
     const unpaid = (store.lists.dues || []).filter(d => !isPaid(d))
-        .sort((a, b) => own(b) - own(a) || (b.kurus === notification.kurus) - (a.kurus === notification.kurus) || byText(a.dueDate, b.dueDate) || byText(a.apartmentNo, b.apartmentNo));
+        .sort((a, b) => reported(b) - reported(a) || own(b) - own(a) || (b.kurus === notification.kurus) - (a.kurus === notification.kurus) || byText(a.dueDate, b.dueDate) || byText(a.apartmentNo, b.apartmentNo));
     const months = [...new Set(unpaid.map(d => monthOf(d.dueDate)))].sort();
-    const chosen = new Set();
-    let mode = null;
+    // Sakinin seçtiği aidatlar işaretli gelir; yönetici yalnızca parayı kontrol edip onaylar
+    const chosen = new Set(unpaid.filter(reported).map(d => d.id));
+    let mode = chosen.size ? 'match' : null;
 
     openPanel({
         size: 'lg', expandable: true, title: senderOf(notification), eyebrow: 'Ödeme incelemesi', prev: step(-1), next: step(1),
@@ -125,7 +140,7 @@ function review(notification, rows) {
             <blockquote class="quote">${notification.description}<footer>${date(notification.notificationDate, 'time')} tarihinde bildirildi. Banka tarafından doğrulanmadı.</footer></blockquote>
             ${accountField('Paranın girdiği hesap')}
             <fieldset class="choice"><legend>Bu ödeme nasıl işlensin?</legend>
-                <label><input type="radio" name="mode" value="match" ${unpaid.length ? '' : 'disabled'}><span><strong>Aidatlarla eşleştir</strong><small>${unpaid.length ? 'Seçtiğiniz aidatlar ödendi olur.' : 'Ödenmemiş aidat yok.'}</small></span></label>
+                <label><input type="radio" name="mode" value="match" ${unpaid.length ? '' : 'disabled'} ${mode ? 'checked' : ''}><span><strong>Aidatlarla eşleştir</strong><small>${unpaid.length ? 'Seçtiğiniz aidatlar ödendi olur.' : 'Ödenmemiş aidat yok.'}</small></span></label>
                 <label><input type="radio" name="mode" value="income"><span><strong>Genel gelir olarak kaydet</strong><small>Hiçbir aidat kapanmaz. Geri alınamaz.</small></span></label>
             </fieldset>
             <section data-match hidden>
@@ -150,7 +165,7 @@ function review(notification, rows) {
                 const shown = unpaid.filter(d => chosen.has(d.id) || (fold(d.apartmentNo).includes(q) && d.dueDate.startsWith(month)));
                 setHtml($('[data-dues]', form), shown.length ? shown.slice(0, 200).map(d => html`
                     <label class="check"><input type="checkbox" value="${d.id}" ${chosen.has(d.id) ? 'checked' : ''}>
-                        <span><strong>${d.apartmentNo}</strong><small>${date(d.dueDate)}${own(d) && ', gönderenin dairesi'}${d.kurus === notification.kurus && ', tutar bildirimle aynı'}</small></span>
+                        <span><strong>${d.apartmentNo}</strong><small>${date(d.dueDate)}${reported(d) ? ', gönderenin seçtiği' : own(d) && ', gönderenin dairesi'}${d.kurus === notification.kurus && ', tutar bildirimle aynı'}</small></span>
                         ${stateBadge(dueState(d))}<b>${money(d.kurus)}</b></label>`) : html`<p class="note">Aramaya uyan aidat yok.</p>`);
             };
             const drawSummary = () => {
@@ -179,6 +194,12 @@ function review(notification, rows) {
                 panel.dirty = chosen.size > 0;
                 drawSummary();
             });
+
+            if (mode) {
+                $('[data-match]', form).hidden = false;
+                drawList();
+                drawSummary();
+            }
 
             const approve = async () => {
                 const affected = ['notifications', 'accounts', ...(mode === 'match' ? ['dues'] : [])];
@@ -217,7 +238,8 @@ function review(notification, rows) {
                 const done = await ask({
                     title: 'Bildirim reddedilsin mi?', danger: true, submitLabel: 'Reddet',
                     text: `${senderOf(notification)}, ${money(notification.kurus)}. Tutar hesaba işlenmez ve bu bildirim yeniden açılamaz.`,
-                    onConfirm: () => mutate('POST', `/api/notifications/${notification.id}/reject`, undefined, ['notifications'], `notifications:${notification.id}`)
+                    extra: field({ name: 'rejectReason', label: 'Neden', required: false, hint: 'Gönderene gösterilir.', attrs: html`maxlength="200" placeholder="Örn. para hesaba geçmedi"` }),
+                    onConfirm: box => mutate('POST', `/api/notifications/${notification.id}/reject`, { reason: $('[name=rejectReason]', box).value }, ['notifications'], `notifications:${notification.id}`)
                 });
                 if (!done) return;
                 panel.close();
@@ -228,52 +250,69 @@ function review(notification, rows) {
 }
 
 // ================= Sakin: ödeme bildirme =================
-export async function reportPayment() {
-    await load(['me']);
-    let preview = false;
+const targetBox = targets => targets?.length ? html`
+    <h3 class="section-title">Nereye ödenecek</h3>
+    <ul class="pay-to">${targets.map(t => html`<li><div><strong>${t.accountName}</strong><small class="${isIban(t.iban) ? 'mono' : ''}">${ibanText(t.iban)}</small></div>
+        ${isIban(t.iban) && html`<button type="button" class="icon-btn" data-copy="${t.id}" aria-label="${t.accountName} IBAN'ını kopyala">${icon('copy')}</button>`}</li>`)}</ul>`
+    : html`<p class="note">Yönetim henüz ödeme hesabı paylaşmadı. Nereye ödeyeceğinizi yönetime sorun.</p>`;
+
+/** Sakin ödediği aidatları seçer, tutar kendiliğinden hesaplanır. due: önceden seçili gelecek aidat. */
+export async function reportPayment(due) {
+    await load(['me', 'dues', 'targets', 'notifications']);
+    const { dues, targets } = store.lists;
+    if (!dues) return toast('Aidatlarınız yüklenemedi. Tekrar deneyin.', 'bad');
+    const open = dues.filter(d => !isPaid(d) && !isReported(d)).sort((a, b) => byText(a.dueDate, b.dueDate)).slice(0, 24);
+    const first = open.find(d => d.id === due?.id) || (open.length === 1 ? open[0] : null);
     openForm({
-        title: 'Ödeme bildir', submitLabel: 'Devam et',
+        title: 'Ödeme bildir', submitLabel: 'Bildirimi gönder',
         fields: html`
-            <div data-step="1">
-                <p class="lead">Ödemeyi bankadan veya elden yaptıktan sonra doldurun.</p>
-                ${field({ name: 'amount', label: 'Ödediğiniz tutar', type: 'money', attrs: html`class="input-big"` })}
-                <div class="field-row">
-                    ${field({ name: 'unit', label: 'Daire', value: myUnit() || '', attrs: html`maxlength="40" placeholder="Örn. Daire 12"` })}
-                    ${field({ name: 'period', label: 'Hangi ayın aidatı', type: 'month', value: thisMonth() })}
-                </div>
-                ${field({ name: 'note', label: 'Not', required: false, attrs: html`maxlength="160" placeholder="Örn. havaleyi eşim yaptı"` })}
+            ${targetBox(targets)}
+            <h3 class="section-title">Hangi aidatları ödediniz</h3>
+            <div class="check-list">
+                ${open.map(d => html`<label class="check"><input type="checkbox" name="due" value="${d.id}" ${d === first ? 'checked' : ''}>
+                    <span><strong>${monthName(monthOf(d.dueDate))}</strong><small>Son ödeme ${date(d.dueDate, 'short')}</small></span>${stateBadge(dueState(d))}<b>${money(d.kurus)}</b></label>`)}
+                <label class="check"><input type="checkbox" name="other" ${open.length ? '' : 'checked'}><span><strong>Başka bir ödeme</strong><small>Listede olmayan veya tutarı farklı bir ödeme</small></span></label>
             </div>
-            <div data-step="2" hidden></div>`,
-        onMount(form, panel) {
+            <div data-other hidden>
+                ${field({ name: 'amount', label: 'Ödediğiniz tutar', type: 'money' })}
+                ${field({ name: 'reason', label: 'Ne için ödediniz', attrs: html`maxlength="90" placeholder="Örn. Mart aidatının yarısı"` })}
+            </div>
+            <dl class="after" data-total><div><dt>Bildirilecek tutar</dt><dd></dd></div></dl>
+            ${field({ name: 'note', label: 'Not', required: false, attrs: html`maxlength="120" placeholder="Örn. havaleyi eşim yaptı"` })}`,
+        onMount(form) {
+            const other = form.elements.other;
+            const update = event => {
+                // Farklı tutar, aidat seçimiyle birlikte gönderilemez
+                if (event?.target === other && other.checked) $$('[name=due]', form).forEach(box => { box.checked = false; });
+                if (event?.target.name === 'due' && event.target.checked) other.checked = false;
+                $('[data-other]', form).hidden = !other.checked;
+                for (const name of ['amount', 'reason']) form.elements[name].disabled = !other.checked;
+                $('[data-total]', form).hidden = other.checked;
+                $('[data-total] dd', form).textContent = money(sum(chosenDues(form, open)));
+                $('.form-error', form).textContent = '';
+            };
+            form.addEventListener('change', update);
             form.addEventListener('click', event => {
-                if (!event.target.closest('[data-back]')) return;
-                preview = false;
-                $('[data-step="1"]', form).hidden = false;
-                $('[data-step="2"]', form).hidden = true;
-                $('[type=submit] span', panel.element).textContent = 'Devam et';
-                form.elements.amount.focus();
+                const button = event.target.closest('[data-copy]');
+                if (button) copyIban(button, targets.find(t => t.id === Number(button.dataset.copy)));
             });
+            update();
         },
         async onSubmit(values, form) {
-            const period = /^\d{4}-\d{2}$/.test(values.period) ? monthName(values.period) : values.period;
-            const description = [`${values.unit.trim()}, ${period} aidatı`, values.note.trim()].filter(Boolean).join('. ');
-            if (!preview) {
-                preview = true;
-                const step = $('[data-step="2"]', form);
-                setHtml(step, html`
-                    <p class="lead">Yönetime şu bilgiler gidecek:</p>
-                    <div class="figure"><strong>${form.elements.amount.value} ₺</strong></div>
-                    <blockquote class="quote">${description}</blockquote>
-                    <p class="note">Ödemeniz, yönetim onayladıktan sonra hesaba işlenir.</p>
-                    <button type="button" class="btn btn-quiet" data-back>${icon('left')}<span>Bilgileri düzelt</span></button>`);
-                $('[data-step="1"]', form).hidden = true;
-                step.hidden = false;
-                $('[data-back]', step).focus();
-                $('button[type=submit][form=panel-form] span').textContent = 'Bildirimi gönder';
-                return false;
-            }
-            await mutate('POST', '/api/notifications', { amount: values.amount, description }, ['notifications'], 'notifications');
+            const chosen = chosenDues(form, open);
+            if (!values.other && !chosen.length) throw new ApiError('Ödediğiniz aidatı seçin.');
+            const what = values.other ? values.reason.trim() : `${chosen.map(d => monthName(monthOf(d.dueDate))).join(', ')} aidatı`;
+            const description = [[myUnit(), what].filter(Boolean).join(', '), values.note.trim()].filter(Boolean).join('. ');
+            await mutate('POST', '/api/notifications', {
+                amount: values.other ? values.amount : toDecimal(sum(chosen)), duesIds: chosen.map(d => d.id),
+                description: description.length > 255 ? `${description.slice(0, 254)}…` : description
+            }, ['notifications'], 'notifications');
             return { title: 'Bildiriminiz iletildi', text: 'Yönetim onayı bekleniyor. Sonucu Ödemelerim sayfasından izleyebilirsiniz.', action: ['Ödemelerime git', () => go('bildirimler')] };
         }
     });
 }
+
+const chosenDues = (form, open) => {
+    const ids = new Set($$('[name=due]:checked', form).map(box => Number(box.value)));
+    return open.filter(d => ids.has(d.id));
+};

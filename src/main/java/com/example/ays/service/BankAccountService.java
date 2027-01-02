@@ -3,6 +3,7 @@ package com.example.ays.service;
 import com.example.ays.dto.AccountTransactionResponse;
 import com.example.ays.dto.BankAccountCreateRequest;
 import com.example.ays.dto.BankAccountUpdateRequest;
+import com.example.ays.dto.PaymentTargetResponse;
 import com.example.ays.entity.BankAccount;
 import com.example.ays.exception.ConflictException;
 import com.example.ays.exception.ResourceNotFoundException;
@@ -32,6 +33,7 @@ public class BankAccountService {
                 .iban(request.getIban())
                 .balance(request.getBalance())
                 .currency(request.getCurrency())
+                .shownToResidents(request.isShownToResidents())
                 .building(access.building())
                 .owner(access.user())
                 .build();
@@ -46,6 +48,7 @@ public class BankAccountService {
         }
         bankAccount.setAccountName(request.getAccountName());
         bankAccount.setIban(request.getIban());
+        bankAccount.setShownToResidents(request.isShownToResidents());
         return bankAccountRepository.save(bankAccount);
     }
 
@@ -61,6 +64,14 @@ public class BankAccountService {
     @Transactional(readOnly = true)
     public List<BankAccount> findAll(BuildingAccess access) {
         return bankAccountRepository.findAllByBuildingId(access.buildingId());
+    }
+
+    /** Aidatın yatırılacağı hesaplar; aidatlar TL olduğu için döviz hesapları gösterilmez. */
+    @Transactional(readOnly = true)
+    public List<PaymentTargetResponse> paymentTargets(BuildingAccess access) {
+        return findAll(access).stream()
+                .filter(account -> account.isShownToResidents() && LedgerService.isLira(account))
+                .map(account -> new PaymentTargetResponse(account.getId(), account.getAccountName(), account.getIban())).toList();
     }
 
     @Transactional(readOnly = true)

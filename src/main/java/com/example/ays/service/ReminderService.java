@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -42,6 +43,7 @@ public class ReminderService {
     private final DuesRepository duesRepository;
     private final MailQueue mailQueue;
     private final PushService pushService;
+    private final PaymentNotificationService notificationService;
     private final TransactionTemplate transaction;
 
     /** Bilgisayar her gün aynı saatte açık olmayabilir; bu yüzden saat başı bakılır, gece e-posta gönderilmez. */
@@ -87,8 +89,10 @@ public class ReminderService {
 
     private ReminderResponse send(Building building, Predicate<Dues> filter, LocalDate today) {
         boolean mailEnabled = mailQueue.isEnabled();
+        // Ödediğini bildiren sakine, yönetim daha bakmadan hatırlatma gitmez
+        Set<Long> reported = notificationService.reportedDues(building.getId());
         Map<String, List<Dues>> byApartment = duesRepository.findAllByBuildingId(building.getId()).stream()
-                .filter(dues -> dues.getStatus() == PaymentStatus.UNPAID).filter(filter)
+                .filter(dues -> dues.getStatus() == PaymentStatus.UNPAID && !reported.contains(dues.getId())).filter(filter)
                 .sorted(Comparator.comparing(Dues::getDueDate))
                 .collect(Collectors.groupingBy(dues -> ApartmentService.key(dues.getApartmentNo()), TreeMap::new, Collectors.toList()));
         List<Membership> members = membershipRepository.findAllByBuildingId(building.getId()).stream()

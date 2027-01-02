@@ -5,7 +5,7 @@ import { currencyOf, date, ibanText, isIban, money, parseMoney, sum, sumByCurren
 import { icon } from '../ui/icons.js';
 import { empty } from '../ui/art.js';
 import { ask, openMenu, openPanel, toast } from '../ui/overlay.js';
-import { field, openForm } from '../ui/forms.js';
+import { checkField, field, openForm } from '../ui/forms.js';
 import { failed, notReady, pageHead, segments, skeleton } from '../ui/parts.js';
 
 /** Türü ayrı tutulmuyor; IBAN alanında gerçek bir IBAN varsa banka, yoksa kasa olarak gösterilir. */
@@ -30,7 +30,7 @@ export const accountsView = {
                     <ul class="accounts">${list.map(a => html`
                         <li class="${isFresh('accounts', a.id) ? 'fresh' : ''}">
                             <span class="account-icon">${accountIcon(a)}</span>
-                            <button type="button" class="account-main" data-open="${a.id}"><strong>${a.accountName}</strong><small class="${isIban(a.iban) ? 'mono' : ''}">${ibanText(a.iban)}</small></button>
+                            <button type="button" class="account-main" data-open="${a.id}"><strong>${a.accountName}</strong><small class="${isIban(a.iban) ? 'mono' : ''}">${ibanText(a.iban)}</small>${a.shownToResidents && html`<small>Sakinlere gösteriliyor</small>`}</button>
                             ${isIban(a.iban) ? html`<button type="button" class="icon-btn" data-copy="${a.id}" aria-label="${a.accountName} IBAN'ını kopyala">${icon('copy')}</button>` : html`<span></span>`}
                             <strong class="account-balance">${balanceText(a)}</strong>
                             <button type="button" class="icon-btn" data-more="${a.id}" aria-label="${a.accountName} işlemleri" aria-haspopup="menu">${icon('menu')}</button>
@@ -57,7 +57,7 @@ export const accountsView = {
     }
 };
 
-async function copyIban(button, account) {
+export async function copyIban(button, account) {
     try {
         await navigator.clipboard.writeText(ibanText(account.iban).replaceAll(' ', ''));
         setHtml(button, icon('check'));
@@ -154,7 +154,8 @@ export function createAccount(reason) {
             <div class="field-row">
                 ${field({ name: 'balance', label: 'Açılış bakiyesi', type: 'money', value: '0,00', attrs: html`data-min="0"` })}
                 ${field({ name: 'currency', label: 'Para birimi', value: 'TRY', hint: 'Aidat ve giderler yalnızca TRY hesaplara işlenir.', attrs: html`minlength="3" maxlength="3"` })}
-            </div>`,
+            </div>
+            ${shownField(false)}`,
         async onSubmit(values) {
             await mutate('POST', '/api/bank-accounts', cleanIban({ ...values, currency: currencyOf(values.currency) }), ['accounts'], 'accounts');
             toast('Hesap eklendi.');
@@ -162,14 +163,20 @@ export function createAccount(reason) {
     });
 }
 
+const shownField = checked => checkField({
+    name: 'shownToResidents', label: 'Sakinler aidatı bu hesaba yatırsın', checked,
+    hint: 'Hesap adı ve IBAN, ödeme bildirirken sakinlere gösterilir. Bakiye gösterilmez.'
+});
+
 /** Boşluklu yazılan IBAN boşluksuz saklanır; aynı IBAN iki farklı yazımla iki kez eklenemez. */
-const cleanIban = values => ({ ...values, iban: isIban(values.iban) ? values.iban.replace(/\s/g, '').toUpperCase() : values.iban });
+const cleanIban = values => ({ ...values, shownToResidents: values.shownToResidents === 'on', iban: isIban(values.iban) ? values.iban.replace(/\s/g, '').toUpperCase() : values.iban });
 
 function editAccount(account) {
     openForm({
         title: 'Hesabı düzenle', submitLabel: 'Kaydet',
         fields: html`${field({ name: 'accountName', label: 'Hesap adı', value: account.accountName, attrs: html`maxlength="255"` })}
-            ${field({ name: 'iban', label: 'IBAN', value: account.iban, attrs: html`maxlength="255" autocomplete="off" spellcheck="false"` })}`,
+            ${field({ name: 'iban', label: 'IBAN', value: account.iban, attrs: html`maxlength="255" autocomplete="off" spellcheck="false"` })}
+            ${shownField(account.shownToResidents)}`,
         async onSubmit(values) {
             await mutate('PUT', `/api/bank-accounts/${account.id}`, cleanIban(values), ['accounts'], `accounts:${account.id}`);
             toast('Hesap güncellendi.');
